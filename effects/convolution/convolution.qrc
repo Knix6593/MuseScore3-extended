@@ -1,0 +1,8 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+   <qresource>
+      <file alias="/convolution/studio.wav">ir/studio.wav</file>
+      <file alias="/convolution/hall.wav">ir/hall.wav</file>
+      <file alias="/convolution/large.wav">ir/large.wav</file>
+      </qresource>
+   </RCC>

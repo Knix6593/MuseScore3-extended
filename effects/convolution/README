@@ -1,0 +1,12 @@
+Convolution reverb
+==================
+Convolves the synthesizer output with an impulse response (IR) of a real or
+simulated space. Mono, stereo and four channel ("true stereo": LL LR RL RR)
+IR files are supported, in any format libsndfile can read.
+
+fftconvolver/   HiFi-LoFi FFTConvolver, MIT license, see COPYING.txt
+                https://github.com/HiFi-LoFi/FFTConvolver
+ir/             Built-in spaces. Rendered as true stereo impulse responses from
+                three presets of Dragonfly Hall Reverb (Piano Studio, Medium
+                Clear Hall, Large Clear Hall). They are audio output of that
+                program; none of its code is included here.

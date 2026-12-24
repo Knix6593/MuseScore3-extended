@@ -18,6 +18,7 @@ endif (APPLE)
 
 QT5_ADD_RESOURCES (qrc_effects_files
      zita1/zita.qrc
+     convolution/convolution.qrc
      )
 
 QT5_WRAP_UI (ui_headers
@@ -35,8 +36,15 @@ add_library (effects STATIC
       zita1/zitagui.cpp
       compressor/compressor.cpp
       compressor/compressorgui.cpp
+      convolution/convolution.cpp
+      convolution/convolutiongui.cpp
+      convolution/fftconvolver/AudioFFT.cpp
+      convolution/fftconvolver/FFTConvolver.cpp
+      convolution/fftconvolver/Utilities.cpp
       ${INCS}
       )
+
+target_link_libraries(effects audiofile)
 
 if (BUILD_PCH)
     target_use_pch(effects)

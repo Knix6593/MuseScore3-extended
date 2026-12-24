@@ -99,6 +99,7 @@
 #include "debugger/debugger.h"
 
 #include "effects/compressor/compressor.h"
+#include "effects/convolution/convolution.h"
 #include "effects/noeffect/noeffect.h"
 #include "effects/zita1/zita.h"
 
@@ -4544,6 +4545,7 @@ MasterSynthesizer* synthesizerFactory()
 #endif
 
       ms->registerEffect(0, new Compressor);
+      ms->registerEffect(0, new ConvolutionReverb);
       // ms->registerEffect(0, new Freeverb);
       ms->registerEffect(1, new NoEffect);
 
@@ -4552,6 +4554,7 @@ MasterSynthesizer* synthesizerFactory()
 #endif
 
       ms->registerEffect(1, new Compressor);
+      ms->registerEffect(1, new ConvolutionReverb);
       // ms->registerEffect(1, new Freeverb);
       ms->setEffect(0, 1);
       ms->setEffect(1, 0);
