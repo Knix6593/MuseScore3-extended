@@ -13,6 +13,7 @@
 #include "synthcontrol.h"
 #include "musescore.h"
 #include "seq.h"
+#include "preferences.h"
 #include "audio/midi/msynthesizer.h"
 #include "audio/midi/midipatch.h"
 #include "audio/midi/synthesizer.h"
@@ -124,6 +125,11 @@ SynthControl::SynthControl(QWidget* parent)
       connect(effectA,      SIGNAL(currentIndexChanged(int)), SLOT(effectAChanged(int)));
       connect(effectB,      SIGNAL(currentIndexChanged(int)), SLOT(effectBChanged(int)));
       connect(effectC,      SIGNAL(currentIndexChanged(int)), SLOT(effectCChanged(int)));
+
+      pedalGap->setValue(preferences.getInt(PREF_IO_MIDI_PEDAL_GAP));
+      pedalGapMode->setCurrentIndex(preferences.getInt(PREF_IO_MIDI_PEDAL_GAP_MODE));
+      connect(pedalGap,     SIGNAL(valueChanged(int)),        SLOT(pedalGapChanged()));
+      connect(pedalGapMode, SIGNAL(currentIndexChanged(int)), SLOT(pedalGapChanged()));
       connect(gainSlider,   SIGNAL(valueChanged(double,int)), SLOT(gainChanged(double,int)));
       connect(masterTuning, SIGNAL(valueChanged(double)),     SLOT(masterTuningChanged(double)));
       connect(changeTuningButton, SIGNAL(clicked()),          SLOT(changeMasterTuning()));
@@ -373,6 +379,21 @@ void SynthControl::effectCChanged(int idx)
       synti->setEffect(2, idx);
       showEffect(effectStackC, idx);
       setDirty();
+      }
+
+//---------------------------------------------------------
+//   pedalGapChanged
+//    a preference, not part of the synthesizer settings
+//---------------------------------------------------------
+
+void SynthControl::pedalGapChanged()
+      {
+      preferences.setPreference(PREF_IO_MIDI_PEDAL_GAP, pedalGap->value());
+      preferences.setPreference(PREF_IO_MIDI_PEDAL_GAP_MODE, pedalGapMode->currentIndex());
+      MScore::pedalGap     = pedalGap->value();
+      MScore::pedalGapMode = MScore::PedalGapMode(pedalGapMode->currentIndex());
+      if (seq)
+            seq->setPlaylistChanged();
       }
 
 //---------------------------------------------------------

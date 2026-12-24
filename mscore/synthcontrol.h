@@ -55,6 +55,7 @@ class SynthControl : public QWidget, Ui::SynthControl {
       void effectAChanged(int);
       void effectBChanged(int);
       void effectCChanged(int);
+      void pedalGapChanged();
       void loadButtonClicked();
       void saveButtonClicked();
       void storeButtonClicked();

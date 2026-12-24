@@ -1103,6 +1103,121 @@ void MidiRenderer::renderStaffChunk(const Chunk& chunk, EventMap* events, const 
       }
 
 //---------------------------------------------------------
+//   PedalSpan
+//    sustain pedal held down, in score ticks
+//---------------------------------------------------------
+
+struct PedalSpan {
+      int tick;
+      int tick2;
+      int staff;
+      };
+
+//---------------------------------------------------------
+//   renderPedal
+//    A connected pedal line lifts and presses the pedal at the
+//    same time. Many samplers miss that, so there is a shortest
+//    time between the two events (MScore::pedalGap). It is
+//    measured in real time, following the tempo of the score.
+//    Idea and modes from https://github.com/nayu-codes/MuseScore3-Midi-Pedal-Fix
+//    (MIT license)
+//---------------------------------------------------------
+
+static void renderPedal(const Score* score, const MidiRenderer::Chunk& chunk, int channel, std::vector<PedalSpan>& spans, EventMap* events)
+      {
+      std::stable_sort(spans.begin(), spans.end(), [](const PedalSpan& a, const PedalSpan& b) { return a.tick < b.tick; });
+      std::vector<PedalSpan> v;
+      for (const PedalSpan& s : spans) {
+            if (!v.empty() && v.back().tick == s.tick)            // same pedal written twice
+                  v.back().tick2 = std::max(v.back().tick2, s.tick2);
+            else {
+                  if (!v.empty() && v.back().tick2 > s.tick)      // overlapping pedal lines
+                        v.back().tick2 = s.tick;
+                  v.push_back(s);
+                  }
+            }
+
+      const int upOffset   = 2 - MScore::pedalEventsMinTicks;
+      const int downOffset = upOffset + 1;
+      const qreal gap      = MScore::pedalGap / 1000.0;
+      const qreal lift     = MScore::pedalGapMode == MScore::PedalGapMode::DELAY ? 0.0
+                             : (MScore::pedalGapMode == MScore::PedalGapMode::SPLIT ? 0.5 : 1.0);
+      const int tickOffset = chunk.tickOffset();
+      const RepeatList& rl = score->repeatList();
+
+      // the part of the score that is played without a jump
+      auto segment         = rl.findRepeatSegmentFromUTick(chunk.utick1() + 1);
+      const bool hasSegment = segment != rl.cend();
+      const int segmentTick = hasSegment ? (*segment)->tick : 0;
+
+      // Move a position by some seconds. Not with utime2utick(): this
+      // may run while playing, and that function is not safe to use in two threads.
+      auto move = [&](int utick, int offset, qreal seconds) {
+            const TempoMap* tempo = score->tempomap();
+            const qreal time      = tempo->tick2time(utick - offset) + seconds;
+            return tempo->time2tick(std::max(0.0, time)) + offset;
+            };
+
+      auto pedalUp = [&](size_t i, int offset) {
+            int utick = v[i].tick2 + offset + upOffset;
+            if (!rl.empty())
+                  utick = std::min(utick, rl.back()->utick + rl.back()->len());
+            if (gap > 0.0 && lift > 0.0 && i + 1 < v.size()) {
+                  const int target   = move(v[i + 1].tick + offset + downOffset, offset, -gap * lift);
+                  const int earliest = (v[i].tick + v[i].tick2) / 2 + offset;
+                  utick = std::min(utick, std::max(earliest, target));
+                  }
+            return utick;
+            };
+
+      auto pedalDown = [&](size_t i) {
+            const int utick = std::max(v[i].tick + tickOffset + downOffset, 0);
+            if (gap <= 0.0)
+                  return utick;
+            int lastUp = -1;
+            if (i > 0 && v[i - 1].tick2 > segmentTick)
+                  lastUp = pedalUp(i - 1, tickOffset);
+            else if (hasSegment && segment != rl.cbegin()) {
+                  // after a jump: the pedal may be lifted at the end of the previous segment
+                  const RepeatSegment* previous = *(segment - 1);
+                  const int end = previous->tick + previous->len();
+                  for (size_t k = 0; k < v.size(); ++k) {
+                        if (v[k].tick2 > previous->tick && v[k].tick2 <= end)
+                              lastUp = pedalUp(k, previous->utick - previous->tick);
+                        }
+                  }
+            if (lastUp < 0)
+                  return utick;
+            const qreal missing = gap - (score->utick2utime(utick) - score->utick2utime(lastUp));
+            if (missing <= 0.0)
+                  return utick;
+            // leave something of a short pedal
+            const int length = v[i].tick2 - v[i].tick;
+            const int latest = utick + (lift > 0.0 ? length / 2 - downOffset - 1 : length * 3 / 4);
+            const int later  = move(utick, tickOffset, missing) + 1;
+            return std::max(utick, std::min(later, latest));
+            };
+
+      auto add = [&](int utick, bool down, int staff) {
+            NPlayEvent event(ME_CONTROLLER, channel, CTRL_SUSTAIN, down ? 127 : 0);
+            event.setOriginatingStaff(staff);
+            events->insert(std::pair<int, NPlayEvent>(utick, event));
+            };
+
+      for (size_t i = 0; i < v.size(); ++i) {
+            const PedalSpan& s = v[i];
+            // Lifted at the start of the chunk: repeated here, since it may not be
+            // the previous chunk that was played before
+            if (s.tick2 == chunk.tick1())
+                  add(s.tick2 + tickOffset + upOffset, false, s.staff);
+            if (s.tick >= chunk.tick1() && s.tick < chunk.tick2())
+                  add(pedalDown(i), true, s.staff);
+            if (s.tick2 > chunk.tick1() && s.tick2 <= chunk.tick2())
+                  add(pedalUp(i, tickOffset), false, s.staff);
+            }
+      }
+
+//---------------------------------------------------------
 //   renderSpanners
 //---------------------------------------------------------
 
@@ -1112,7 +1227,7 @@ void MidiRenderer::renderSpanners(const Chunk& chunk, EventMap* events)
       const int tick1 = chunk.tick1();
       const int tick2 = chunk.tick2();
 
-      std::map<int, std::vector<std::pair<int, std::pair<bool, int> > > > channelPedalEvents;
+      std::map<int, std::vector<PedalSpan>> pedals;       // for each channel
       for (const auto& sp : score->spannerMap().map()) {
             Spanner* s = sp.second;
 
@@ -1121,34 +1236,7 @@ void MidiRenderer::renderSpanners(const Chunk& chunk, EventMap* events)
             int channel = s->part()->instrument(s->tick())->channel(idx)->channel();
 
             if (s->isPedal() || s->isLetRing()) {
-                  channelPedalEvents.insert({channel, std::vector<std::pair<int, std::pair<bool, int> > >()});
-                  std::vector<std::pair<int, std::pair<bool, int> > > pedalEventList = channelPedalEvents.at(channel);
-                  std::pair<int, std::pair<bool, int> > lastEvent;
-
-                  if (!pedalEventList.empty())
-                        lastEvent = pedalEventList.back();
-                  else
-                        lastEvent = std::pair<int, std::pair<bool, int> >(0, std::pair<bool, int>(true, staff));
-
-                  int st = s->tick().ticks();
-                  if (st >= tick1 && st < tick2) {
-                        // Handle "overlapping" pedal segments (usual case for connected pedal line)
-                        if (lastEvent.second.first == false && lastEvent.first >= (st + tickOffset + 2)) {
-                              channelPedalEvents.at(channel).pop_back();
-                              channelPedalEvents.at(channel).push_back(std::pair<int, std::pair<bool, int> >(st + tickOffset + (2 - MScore::pedalEventsMinTicks), std::pair<bool, int>(false, staff)));
-                              }
-                        int a = std::max(st + tickOffset + (3 - MScore::pedalEventsMinTicks), 0);
-                        channelPedalEvents.at(channel).push_back(std::pair<int, std::pair<bool, int> >(a, std::pair<bool, int>(true, staff)));
-                        }
-                  if (s->tick2().ticks() >= tick1 && s->tick2().ticks() <= tick2) {
-                        int t = s->tick2().ticks() + tickOffset + (2 - MScore::pedalEventsMinTicks);
-                        if (!score->repeatList().empty()) {
-                              const RepeatSegment& lastRepeat = *score->repeatList().back();
-                              if (t > lastRepeat.utick + lastRepeat.len())
-                                    t = lastRepeat.utick + lastRepeat.len();
-                              }
-                        channelPedalEvents.at(channel).push_back(std::pair<int, std::pair<bool, int> >(t, std::pair<bool, int>(false, staff)));
-                        }
+                  pedals[channel].push_back({ s->tick().ticks(), s->tick2().ticks(), staff });
                   }
             else if (s->isVibrato()) {
                   int stick = s->tick().ticks();
@@ -1208,18 +1296,8 @@ void MidiRenderer::renderSpanners(const Chunk& chunk, EventMap* events)
                   continue;
             }
 
-      for (const auto& pedalEvents : channelPedalEvents) {
-            int channel = pedalEvents.first;
-            for (const auto& pe : pedalEvents.second) {
-                  NPlayEvent event;
-                  if (pe.second.first == true)
-                        event = NPlayEvent(ME_CONTROLLER, channel, CTRL_SUSTAIN, 127);
-                  else
-                        event = NPlayEvent(ME_CONTROLLER, channel, CTRL_SUSTAIN, 0);
-                  event.setOriginatingStaff(pe.second.second);
-                  events->insert(std::pair<int,NPlayEvent>(pe.first, event));
-                  }
-            }
+      for (auto& p : pedals)
+            renderPedal(score, chunk, p.first, p.second, events);
       }
 
 //--------------------------------------------------------

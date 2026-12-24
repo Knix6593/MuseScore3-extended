@@ -106,7 +106,7 @@ bool MuseScore::saveAudio(Score* score, QIODevice *device, std::function<bool(fl
       EventMap::const_iterator endPos = events.cend();
       --endPos;
       const int et = (score->utick2utime(endPos->first) + 1) * MScore::sampleRate;
-      const int maxEndTime = (score->utick2utime(endPos->first) + 3) * MScore::sampleRate;
+      const int maxEndTime = (score->utick2utime(endPos->first) + 10) * MScore::sampleRate;
 
       bool cancelled = false;
       int passes = preferences.getBool(PREF_EXPORT_AUDIO_NORMALIZE) ? 2 : 1;

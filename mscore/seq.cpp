@@ -424,6 +424,8 @@ void Seq::start()
       mscore->moveControlCursor();
 
       allowBackgroundRendering = true;
+      if (MScore::pedalGap > 0 && renderedRelTempo != cs->tempomap()->relTempo())
+            setPlaylistChanged();         // the pedal gap is measured in real time
       prepareInstruments();
       collectEvents(getPlayStartUtick());
       if (cs->playMode() == PlayMode::AUDIO) {
@@ -1584,6 +1586,7 @@ void Seq::collectEvents(int utick)
       if (state != Transport::PLAY)
             playPos = mscore->loop() ? events.find(cs->loopInTick().ticks()) : events.cbegin();
       playlistChanged = false;
+      renderedRelTempo = cs->tempomap()->relTempo();
       mutex.unlock();
       }
 

@@ -350,6 +350,11 @@ class MScore {
       static bool disableMouseEntry;
       static int pedalEventsMinTicks;
 
+      // Shortest time between lifting and pressing the sustain pedal again
+      enum class PedalGapMode : char { DELAY, LIFT_EARLIER, SPLIT };
+      static int pedalGap;                // ms, 0 - off
+      static PedalGapMode pedalGapMode;
+
       static bool harmonyPlayDisableCompatibility;
       static bool harmonyPlayDisableNew;
       static bool playRepeats;

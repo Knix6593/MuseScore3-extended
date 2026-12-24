@@ -285,7 +285,6 @@ void Vst3Plugin::handleEvent(const PlayEvent& event)
                         _activeNotes[pitch] = true;
                         _activeNoteTunings[pitch] = 0.0f;
                         _activeNoteVelocities[pitch] = vstEvent.noteOn.velocity;
-                        _silenceOutputUntilNoteOn.store(false, std::memory_order_release);
                         }
                   _events.addEvent(vstEvent);
                   break;
@@ -383,8 +382,7 @@ void Vst3Plugin::process(unsigned frames, float* interleavedStereo)
 
       _processData.numSamples = static_cast<int32>(frames);
       const bool processed = resultOk(_processor->process(_processData));
-      if (processed && !_silenceOutputUntilNoteOn.load(std::memory_order_acquire)
-          && _processData.outputs && _audioOutputBus < _processData.numOutputs) {
+      if (processed && _processData.outputs && _audioOutputBus < _processData.numOutputs) {
             const AudioBusBuffers& output = _processData.outputs[_audioOutputBus];
             if (output.numChannels == 1) {
                   const float* mono = output.channelBuffers32[0];
@@ -444,19 +442,12 @@ void Vst3Plugin::setPlaybackState(bool playing, double tempo)
       if (tempo > 0.0)
             _tempo.store(tempo, std::memory_order_release);
 
-      if (playing)
-            _silenceOutputUntilNoteOn.store(false, std::memory_order_release);
-
-      // Seq calls this once per audio block.  Clearing notes on every stopped
-      // block cancels click/pitch-change audition notes before they can render.
-      // Only flush when the transport actually transitions from play to stop.
+      // Seq calls this once per audio block. Release the notes only when the
+      // transport stops, otherwise auditioned notes would be cancelled. The
+      // instrument then fades out by itself, like the other synthesizers.
       if (wasPlaying && !playing) {
+            queueController(kCtrlSustainOnOff, 0.0);
             allNotesOff();
-            // MuseScore 4 deactivates VST output when transport stops, so
-            // controller resets cannot leak through a plug-in's release tail.
-            // Keep processing for stopped note audition, but suppress output
-            // until playback or a new audition note begins.
-            _silenceOutputUntilNoteOn.store(true, std::memory_order_release);
             }
       }
 

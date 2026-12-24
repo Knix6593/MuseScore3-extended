@@ -232,6 +232,8 @@ void Preferences::init(bool storeInMemoryOnly)
             {PREF_IO_MIDI_EXPORTRPNS,                              new BoolPreference(true, false)},
             {PREF_IO_MIDI_SPACELYRICS,                             new BoolPreference(true, true)},
             {PREF_IO_MIDI_PEDAL_EVENTS_MIN_TICKS,                  new IntPreference(1)},
+            {PREF_IO_MIDI_PEDAL_GAP,                               new IntPreference(150)},
+            {PREF_IO_MIDI_PEDAL_GAP_MODE,                          new IntPreference(int(MScore::PedalGapMode::DELAY))},
             {PREF_IO_MIDI_REALTIMEDELAY,                           new IntPreference(750 /* ms */, false)},
             {PREF_IO_MIDI_SHORTESTNOTE,                            new IntPreference(DIVISION/4, false)},
             {PREF_IO_MIDI_SHOWCONTROLSINMIXER,                     new BoolPreference(true, false)},

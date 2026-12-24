@@ -61,7 +61,6 @@ class Vst3Plugin : public std::enable_shared_from_this<Vst3Plugin> {
 
       std::atomic<bool> _initialized { false };
       std::atomic<bool> _playing { false };
-      std::atomic<bool> _silenceOutputUntilNoteOn { false };
       std::atomic<bool> _dirty { false };
       std::atomic<double> _tempo { 120.0 };
       Steinberg::int64 _samplePosition { 0 };

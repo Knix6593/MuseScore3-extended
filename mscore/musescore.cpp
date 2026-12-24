@@ -506,6 +506,8 @@ void updateExternalValuesFromPreferences() {
       MScore::warnPitchRange = preferences.getBool(PREF_SCORE_NOTE_WARNPITCHRANGE);
       MScore::disableMouseEntry = preferences.getBool(PREF_SCORE_NOTE_INPUT_DISABLE_MOUSE_INPUT);
       MScore::pedalEventsMinTicks = preferences.getInt(PREF_IO_MIDI_PEDAL_EVENTS_MIN_TICKS);
+      MScore::pedalGap            = qBound(0, preferences.getInt(PREF_IO_MIDI_PEDAL_GAP), 1000);
+      MScore::pedalGapMode        = MScore::PedalGapMode(qBound(0, preferences.getInt(PREF_IO_MIDI_PEDAL_GAP_MODE), 2));
       MScore::layoutBreakColor = preferences.getColor(PREF_UI_SCORE_LAYOUTBREAKCOLOR);
       MScore::frameMarginColor = preferences.getColor(PREF_UI_SCORE_FRAMEMARGINCOLOR);
       MScore::setVerticalOrientation(preferences.getBool(PREF_UI_CANVAS_SCROLL_VERTICALORIENTATION));
@@ -8204,7 +8206,7 @@ bool MuseScore::saveMp3(Score* score, QIODevice* device, bool& wasCanceled)
       EventMap::const_iterator endPos = events.cend();
       --endPos;
       const int et = (score->utick2utime(endPos->first) + 1) * MScore::sampleRate;
-      const int maxEndTime = (score->utick2utime(endPos->first) + 3) * MScore::sampleRate;
+      const int maxEndTime = (score->utick2utime(endPos->first) + 10) * MScore::sampleRate;
       progress.setRange(0, et);
 
       for (int pass = 0; pass < 2; ++pass) {

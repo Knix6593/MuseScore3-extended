@@ -153,6 +153,7 @@ class Seq : public QObject, public Sequencer {
 
       bool oggInit;
       bool playlistChanged;
+      double renderedRelTempo { 1.0 };
 
       SeqMsgFifo toSeq;
       SeqMsgFifo fromSeq;
@@ -324,10 +325,10 @@ class Seq : public QObject, public Sequencer {
       void seqMessage(int msg, int arg = 0);
       void heartBeatTimeout();
       void midiInputReady();
-      void setPlaylistChanged() { playlistChanged = true; }
       void handleTimeSigTempoChanged();
 
    public slots:
+      void setPlaylistChanged() { playlistChanged = true; }
       void setRelTempo(double);
       void seek(int utick);
       void seekRT(int utick);

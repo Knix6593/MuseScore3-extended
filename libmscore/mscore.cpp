@@ -83,6 +83,8 @@ QColor  MScore::dropColor;
 bool    MScore::warnPitchRange;
 bool    MScore::disableMouseEntry;
 int     MScore::pedalEventsMinTicks;
+int     MScore::pedalGap;
+MScore::PedalGapMode MScore::pedalGapMode;
 
 bool    MScore::harmonyPlayDisableCompatibility;
 bool    MScore::harmonyPlayDisableNew;
@@ -291,6 +293,8 @@ void MScore::init()
       defaultPlayDuration    = 300;      // ms
       warnPitchRange         = true;
       pedalEventsMinTicks    = 1;
+      pedalGap               = 0;
+      pedalGapMode           = PedalGapMode::DELAY;
       playRepeats            = true;
       panPlayback            = true;
       playbackSpeedIncrement = 5;

@@ -14,4 +14,5 @@ Changes to the original:
 - each score keeps its own instruments and settings, which are saved with it
 - volume, pan, expression, modulation, all pedals and pitch bend are passed on
 - instruments are not deleted by the audio thread
+- instruments fade out by themselves when playback stops, instead of being muted
 - all instruments can be assigned in the Mixer, not only the piano
