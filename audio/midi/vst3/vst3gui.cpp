@@ -31,30 +31,11 @@ Vst3Gui::Vst3Gui(Vst3Synth* synthesizer)
       {
       auto* rootLayout = new QVBoxLayout(this);
       rootLayout->setContentsMargins(10, 10, 10, 10);
-      rootLayout->setSpacing(8);
+      rootLayout->setSpacing(4);
 
-      auto* headerLayout = new QHBoxLayout;
-      auto* titleLayout = new QVBoxLayout;
-      auto* title = new QLabel(tr("VST3 Instruments"), this);
-      QFont titleFont = title->font();
-      titleFont.setPointSize(titleFont.pointSize() + 2);
-      titleFont.setBold(true);
-      title->setFont(titleFont);
-      auto* explanation = new QLabel(
-         tr("Choose an instrument for the piano of the current score, then open its window here. Other instruments are assigned in the Mixer."), this);
-      explanation->setWordWrap(true);
-      titleLayout->addWidget(title);
-      titleLayout->addWidget(explanation);
-      headerLayout->addLayout(titleLayout, 1);
-
+      auto* explanation = new QLabel(tr("Used for the piano of the current score. Other instruments are assigned in the Mixer."), this);
+      rootLayout->addWidget(explanation);
       _status = new QLabel(this);
-      _status->setWordWrap(true);
-      _status->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-      _status->setMinimumWidth(190);
-      _status->setStyleSheet(QStringLiteral(
-         "QLabel { padding: 6px 10px; border: 1px solid palette(mid); border-radius: 3px; }"));
-      headerLayout->addWidget(_status);
-      rootLayout->addLayout(headerLayout);
 
       auto* pluginsGroup = new QGroupBox(tr("Available VST3 instruments"), this);
       auto* pluginsLayout = new QVBoxLayout(pluginsGroup);
@@ -65,6 +46,7 @@ Vst3Gui::Vst3Gui(Vst3Synth* synthesizer)
       _filter->setPlaceholderText(tr("Filter by instrument, vendor, or path"));
       filterLayout->addWidget(filterLabel);
       filterLayout->addWidget(_filter, 1);
+      filterLayout->addWidget(_status);
       pluginsLayout->addLayout(filterLayout);
 
       _plugins = new QTreeWidget(pluginsGroup);
@@ -75,7 +57,7 @@ Vst3Gui::Vst3Gui(Vst3Synth* synthesizer)
       _plugins->setAlternatingRowColors(true);
       _plugins->setSelectionMode(QAbstractItemView::SingleSelection);
       _plugins->setUniformRowHeights(true);
-      _plugins->setMinimumHeight(90);
+      _plugins->setMinimumHeight(70);
       _plugins->setSortingEnabled(true);
       _plugins->header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
       _plugins->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
@@ -97,17 +79,17 @@ Vst3Gui::Vst3Gui(Vst3Synth* synthesizer)
       rootLayout->addWidget(pluginsGroup, 1);
 
       auto* directoriesGroup = new QGroupBox(tr("Additional VST3 folders"), this);
-      auto* directoriesLayout = new QVBoxLayout(directoriesGroup);
+      auto* directoriesLayout = new QHBoxLayout(directoriesGroup);
       _directories = new QListWidget(directoriesGroup);
-      _directories->setMaximumHeight(50);
+      _directories->setMinimumHeight(20);
+      _directories->setMaximumHeight(55);
       directoriesLayout->addWidget(_directories);
 
-      auto* directoryButtonLayout = new QHBoxLayout;
+      auto* directoryButtonLayout = new QVBoxLayout;
       auto* addButton = new QPushButton(tr("Add folder..."), directoriesGroup);
       _removeDirectory = new QPushButton(tr("Remove folder"), directoriesGroup);
       directoryButtonLayout->addWidget(addButton);
       directoryButtonLayout->addWidget(_removeDirectory);
-      directoryButtonLayout->addStretch();
       directoriesLayout->addLayout(directoryButtonLayout);
       rootLayout->addWidget(directoriesGroup);
 
@@ -170,12 +152,12 @@ void Vst3Gui::refresh()
 
       const QStringList errors = vstSynth()->scanErrors();
       if (descriptors.isEmpty())
-            _status->setText(vstSynth()->scanned() ? tr("No VST3 instruments were found.")
-                                                   : tr("Press \"Scan for instruments\" to begin."));
+            _status->setText(vstSynth()->scanned() ? tr("No instruments found")
+                                                   : tr("Not scanned yet"));
       else if (errors.isEmpty())
-            _status->setText(tr("%n VST3 instrument(s) available.", nullptr, descriptors.size()));
+            _status->setText(tr("%1 available").arg(descriptors.size()));
       else
-            _status->setText(tr("%1 instrument(s) available; %2 plug-in(s) could not be scanned.")
+            _status->setText(tr("%1 available, %2 could not be scanned")
                              .arg(descriptors.size()).arg(errors.size()));
       _status->setToolTip(errors.join(QLatin1Char('\n')));
       updateButtons();
