@@ -424,6 +424,7 @@ void Seq::start()
       mscore->moveControlCursor();
 
       allowBackgroundRendering = true;
+      prepareInstruments();
       collectEvents(getPlayStartUtick());
       if (cs->playMode() == PlayMode::AUDIO) {
             if (!oggInit) {
@@ -1195,6 +1196,9 @@ void Seq::process(unsigned framesPerPeriod, float* buffer)
       const bool independentFollowPlaybackActive =
             independentMetronomeFollowPlaybackActiveRT;
 
+      const bool playing = state == Transport::PLAY && cs;
+      _synti->setPlaybackState(playing, playing ? curTempo() * cs->tempomap()->relTempo() * 60.0 : 0.0);
+
       if (state == Transport::PLAY) {
             if (!cs)
                   return;
@@ -1445,11 +1449,30 @@ void Seq::process(unsigned framesPerPeriod, float* buffer)
       }
 
 //---------------------------------------------------------
+//   prepareInstruments
+//    create the hosted instruments used by the score
+//---------------------------------------------------------
+
+void Seq::prepareInstruments()
+      {
+      if (!cs || !_synti)
+            return;
+      _synti->setScore(cs, cs->synthesizerState());
+      for (const MidiMapping& mm : cs->midiMapping()) {
+            const Channel* channel = mm.articulation();
+            _synti->prepareChannel(channel->synti(), channel->channel(), channel->bank(), channel->program());
+            }
+      }
+
+//---------------------------------------------------------
 //   initInstruments
 //---------------------------------------------------------
 
 void Seq::initInstruments(bool realTime)
       {
+      if (!realTime)
+            prepareInstruments();
+
       // Add midi out ports if necessary
       if (cs && (cachedPrefs.useJackMidi || cachedPrefs.useAlsaAudio)) {
             // Increase the maximum number of midi ports if user adds staves/instruments

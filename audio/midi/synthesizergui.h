@@ -28,6 +28,7 @@ class SynthesizerGui : public QWidget {
    signals:
       void sfChanged();
       void valueChanged();
+      void requestPatchRouting(const QString& synthesizer, int bank, int program);
 
    public slots:
       virtual void synthesizerChanged() {}

@@ -100,6 +100,53 @@ void MasterSynthesizer::play(const NPlayEvent& event, unsigned syntiIdx)
       }
 
 //---------------------------------------------------------
+//   hosted instruments
+//    see class Synthesizer
+//---------------------------------------------------------
+
+void MasterSynthesizer::setPlaybackState(bool playing, double tempo)
+      {
+      for (Synthesizer* s : _synthesizer)
+            s->setPlaybackState(playing, tempo);
+      }
+
+void MasterSynthesizer::setScore(QObject* score, const SynthesizerState& state)
+      {
+      for (Synthesizer* s : _synthesizer)
+            s->setScore(score, state.group(s->name()));
+      }
+
+bool MasterSynthesizer::prepareChannel(const QString& synthesizer, int channel, int bank, int program)
+      {
+      bool result = false;
+      for (Synthesizer* s : _synthesizer) {
+            if (synthesizer == s->name())
+                  result = s->prepareChannel(channel, bank, program);
+            else
+                  s->releaseChannel(channel);
+            }
+      return result;
+      }
+
+void MasterSynthesizer::setOffline(bool val)
+      {
+      for (Synthesizer* s : _synthesizer)
+            s->setOffline(val);
+      }
+
+void MasterSynthesizer::warmUp()
+      {
+      for (Synthesizer* s : _synthesizer)
+            s->warmUp();
+      }
+
+void MasterSynthesizer::prepareState()
+      {
+      for (Synthesizer* s : _synthesizer)
+            s->prepareState();
+      }
+
+//---------------------------------------------------------
 //   synthNameToIndex
 //---------------------------------------------------------
 
@@ -428,6 +475,7 @@ SynthesizerState MasterSynthesizer::state() const
 
 bool MasterSynthesizer::storeState()
       {
+      prepareState();
       QString s(dataPath + "/synthesizer.xml");
       QFile f(s);
       if (!f.open(QIODevice::WriteOnly)) {

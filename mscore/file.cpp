@@ -518,6 +518,7 @@ bool MuseScore::saveFile(MasterScore* score)
       {
       if (score == 0)
             return false;
+      storeHostedInstruments(score);
       if (score->created()) {
             QString fileBaseName = score->masterScore()->fileInfo()->completeBaseName();
             QString fileName = score->masterScore()->fileInfo()->fileName();
@@ -1904,6 +1905,9 @@ bool MuseScore::saveAs(Score* cs_, bool saveCopy, const QString& path, const QSt
       QString fn(path);
       if (!fn.endsWith(suffix))
             fn += suffix;
+
+      if (ext == "mscz" || ext == "mscx")
+            storeHostedInstruments(cs_->masterScore());
 
       LayoutMode layoutMode = cs_->layoutMode();
       if (ext == "mscx" || ext == "mscz") {

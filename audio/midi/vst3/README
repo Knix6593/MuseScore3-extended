@@ -1,0 +1,17 @@
+VST3 instrument host
+====================
+Based on the VST3 support in https://github.com/lulpwn/MuseScore by
+Fishsticks454 and lulpwn (commit 72ce517), which follows the VST module of
+MuseScore 4. GPL version 2, like MuseScore 3.
+
+Uses the VST3 SDK 3.8 (MIT license), which is downloaded by cmake unless
+VST3_SDK_PATH names a checkout.
+
+Changes to the original:
+- audio export plays the instruments, in offline mode
+- plug-ins are scanned only on request, the result is remembered, and a
+  plug-in that crashes the scan is skipped the next time
+- each score keeps its own instruments and settings, which are saved with it
+- volume, pan, expression, modulation, all pedals and pitch bend are passed on
+- instruments are not deleted by the audio thread
+- all instruments can be assigned in the Mixer, not only the piano

@@ -385,6 +385,7 @@ class Seq : public QObject, public Sequencer {
       void setScoreView(ScoreView*);
       MasterScore* score() const   { return cs; }
       ScoreView* viewer() const { return cv; }
+      void prepareInstruments();
       void initInstruments(bool realTime = false);
 
       Driver* driver()                                 { return _driver; }

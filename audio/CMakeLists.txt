@@ -12,6 +12,10 @@
 
 set(MODULE audio)
 
+if (VST3_HOST)
+      include (${CMAKE_CURRENT_LIST_DIR}/midi/vst3/vst3sdk.cmake)
+endif (VST3_HOST)
+
 include (${CMAKE_CURRENT_LIST_DIR}/midi/midi.cmake)
 include (${CMAKE_CURRENT_LIST_DIR}/exports/exports.cmake)
 
@@ -46,6 +50,10 @@ target_link_libraries (${MODULE}
       icons       # for the fluid and zerberus settings GUIs
       extension   # to find the soundfonts and sfzs extensions ship
       )
+
+if (VST3_HOST)
+      target_link_libraries (${MODULE} vst3sdk_hosting)
+endif (VST3_HOST)
 
 if (BUILD_PCH)
     target_use_pch(${MODULE})

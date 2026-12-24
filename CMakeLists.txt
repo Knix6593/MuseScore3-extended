@@ -115,6 +115,12 @@ endif (NOT APPLE AND NOT MINGW AND NOT MSVC)
 
 option(AEOLUS        "Enable pipe organ synthesizer"      OFF)
 option(ZERBERUS      "Enable experimental SFZ sampler"    ON)
+if (WIN32)
+      option(VST3_HOST "Enable VST3 instrument playback"   ON)
+else()
+      option(VST3_HOST "Enable VST3 instrument playback"   OFF)   # works without plug-in windows, for testing
+endif()
+set(VST3_SDK_PATH "" CACHE PATH "Optional path to a VST3 SDK 3.8 checkout")
 option(USE_ZITA_REVERB "Enable Zita Reverb audio effect"    ON)
 option(OSC           "Enable OSC remote control protocol" ON)
 option(AVSOMR        "Enable AVSOMR import"               OFF) # AVSOMR - optical music recognition by audirevis
@@ -397,6 +403,10 @@ endif (BUILD_PCH)
 if (USE_ZITA_REVERB)
     add_definitions(-DZITA_REVERB)
 endif(USE_ZITA_REVERB)
+
+if (VST3_HOST)
+    add_definitions(-DVST3_HOST)
+endif (VST3_HOST)
 
 ##
 ## freetype2 >= 2.5.2

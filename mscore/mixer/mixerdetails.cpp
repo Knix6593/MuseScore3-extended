@@ -504,6 +504,8 @@ void MixerDetails::patchChanged(int n)
             score->setLayoutAll();
             score->endCmd();
             }
+      if (synti)
+            seq->initInstruments();       // hosted instruments are loaded now
       }
 
 //---------------------------------------------------------

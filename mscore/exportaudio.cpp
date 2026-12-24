@@ -74,15 +74,19 @@ bool MuseScore::saveAudio(Score* score, QIODevice *device, std::function<bool(fl
             }
 
       MasterSynthesizer* synth = synthesizerFactory();
+      synth->setOffline(true);
       synth->init();
       int sampleRate = preferences.getInt(PREF_EXPORT_AUDIO_SAMPLERATE);
       synth->setSampleRate(sampleRate);
 
+      if (useCurrentSynthesizerState && synti)
+            synti->prepareState();
       const SynthesizerState state = useCurrentSynthesizerState ? mscore->synthesizerState() : score->synthesizerState();
       const bool setStateOk = synth->setState(state);
 
       if (!setStateOk || !synth->hasSoundFontsLoaded())
             synth->init(); // re-initialize master synthesizer with default settings
+      prepareExport(synth, score);
 
       if (!useCurrentSynthesizerState) {
             score->masterScore()->rebuildAndUpdateExpressive(synth->synthesizer("Fluid"));

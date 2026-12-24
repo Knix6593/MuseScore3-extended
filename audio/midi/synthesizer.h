@@ -15,6 +15,11 @@
 
 #include "libmscore/synthesizerstate.h"
 
+#include <atomic>
+
+class QObject;
+class QWidget;
+
 namespace Ms {
 
 struct MidiPatch;
@@ -39,7 +44,7 @@ struct SoundFontInfo {
 //---------------------------------------------------------
 
 class Synthesizer {
-      bool _active;
+      std::atomic<bool> _active;
 
    protected:
       float _sampleRate { 44100.0f };
@@ -64,16 +69,30 @@ class Synthesizer {
 
       virtual void process(unsigned, float*, float*, float*) = 0;
       virtual void play(const PlayEvent&) = 0;
+      virtual void setPlaybackState(bool /*playing*/, double /*tempo*/) {}
+
+      // For synthesizers which host instruments (VST3). These have to be created
+      // in the main thread, before a channel is played.
+      virtual void setScore(QObject*, const SynthesizerGroup&) {}
+      virtual bool prepareChannel(int /*channel*/, int /*bank*/, int /*program*/) { return true; }
+      virtual void releaseChannel(int /*channel*/) {}
+      virtual void setOffline(bool) {}
+      virtual void warmUp() {}
+      virtual bool hasEditor(int /*channel*/) const { return false; }
+      virtual bool openEditor(int /*channel*/, QWidget*) { return false; }
 
       virtual const QList<MidiPatch*>& getPatchInfo() const = 0;
 
       // get/set synthesizer state
+      // state() must be cheap, prepareState() may be expensive and updates
+      // what state() returns
+      virtual void prepareState() {}
       virtual SynthesizerGroup state() const = 0;
       virtual bool setState(const SynthesizerGroup&) = 0;
       virtual void setValue(int, double) {}
       virtual double value(int) const { return 0.0; }
 
-      void reset()                    { _active = false; }
+      virtual void reset()            { _active = false; }
       bool active() const             { return _active; }
       void setActive(bool val = true) { _active = val;  }
 

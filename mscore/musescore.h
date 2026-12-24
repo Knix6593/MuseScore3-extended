@@ -993,6 +993,8 @@ extern QStringList recentScores;
 extern QString dataPath;
 extern MasterSynthesizer* synti;
 MasterSynthesizer* synthesizerFactory();
+void prepareExport(MasterSynthesizer*, Score*);
+void storeHostedInstruments(MasterScore*);
 Driver* driverFactory(Seq*, QString driver);
 
 extern QAction* getAction(const char*);

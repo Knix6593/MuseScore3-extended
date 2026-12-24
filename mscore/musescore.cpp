@@ -180,6 +180,10 @@ extern Ms::Synthesizer* createAeolus();
 extern Ms::Synthesizer* createZerberus();
 #endif
 
+#ifdef VST3_HOST
+namespace Ms { Synthesizer* createVst3Synth(); }
+#endif
+
 #ifdef QT_NO_DEBUG
       Q_LOGGING_CATEGORY(undoRedo, "undoRedo", QtCriticalMsg);
 #else
@@ -4522,6 +4526,53 @@ static void mscoreMessageHandler(QtMsgType type, const QMessageLogContext &conte
 #endif
 
 //---------------------------------------------------------
+//   prepareExport
+//    load the hosted instruments into the synthesizer that
+//    renders an audio file
+//---------------------------------------------------------
+
+void prepareExport(MasterSynthesizer* synth, Score* score)
+      {
+      for (const MidiMapping& mm : score->masterScore()->midiMapping()) {
+            const Channel* c = mm.articulation();
+            synth->prepareChannel(c->synti(), c->channel(), c->bank(), c->program());
+            }
+      synth->warmUp();
+      }
+
+//---------------------------------------------------------
+//   storeHostedInstruments
+//    Hosted instruments belong to the score: keep their
+//    settings in the file, without touching other synthesizer
+//    settings.
+//---------------------------------------------------------
+
+void storeHostedInstruments(MasterScore* score)
+      {
+#ifdef VST3_HOST
+      if (!synti || !seq || !score || !seq->score() || seq->score()->masterScore() != score)
+            return;
+      const QString name("VST3");
+      bool used = false;
+      for (const MidiMapping& mm : score->midiMapping())
+            used |= mm.articulation()->synti() == name;
+
+      SynthesizerState& state = score->synthesizerState();
+      state.remove_if([&name](const SynthesizerGroup& g) { return g.name() == name; });
+      if (used) {
+            synti->prepareState();
+            const SynthesizerGroup g = synti->state().group(name);
+            if (!g.empty()) {
+                  state.push_back(g);
+                  state.setIsDefault(false);
+                  }
+            }
+#else
+      Q_UNUSED(score);
+#endif
+      }
+
+//---------------------------------------------------------
 //   synthesizerFactory
 //    create and initialize the master synthesizer
 //---------------------------------------------------------
@@ -4538,6 +4589,9 @@ MasterSynthesizer* synthesizerFactory()
 #endif
 #ifdef ZERBERUS
       ms->registerSynthesizer(createZerberus());
+#endif
+#ifdef VST3_HOST
+      ms->registerSynthesizer(createVst3Synth());
 #endif
       for (int slot = 0; slot < MasterSynthesizer::MAX_EFFECTS; ++slot) {
             ms->registerEffect(slot, new NoEffect);
@@ -8103,9 +8157,12 @@ bool MuseScore::saveMp3(Score* score, QIODevice* device, bool& wasCanceled)
       int bufferSize   = exporter.getOutBufferSize();
       uchar* bufferOut = new uchar[bufferSize];
       MasterSynthesizer* synth = synthesizerFactory();
+      synth->setOffline(true);
       synth->init();
       synth->setSampleRate(sampleRate);
 
+      if (useCurrentSynthesizerState && synti)
+            synti->prepareState();
       const SynthesizerState state = useCurrentSynthesizerState ? mscore->synthesizerState() : score->synthesizerState();
       const bool setStateOk = synth->setState(state);
 
@@ -8113,6 +8170,7 @@ bool MuseScore::saveMp3(Score* score, QIODevice* device, bool& wasCanceled)
             synth->init(); // re-initialize master synthesizer with default settings
             synth->setSampleRate(sampleRate);
       }
+      prepareExport(synth, score);
 
       MScore::sampleRate = sampleRate;
 
