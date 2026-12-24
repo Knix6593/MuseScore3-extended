@@ -33,6 +33,23 @@ extern MasterSynthesizer* synti;
 extern bool useFactorySettings;
 
 //---------------------------------------------------------
+//   showEffect
+//    Only the visible page may determine the size, otherwise
+//    every slot would be as high as the biggest effect
+//---------------------------------------------------------
+
+static void showEffect(QStackedWidget* stack, int idx)
+      {
+      for (int i = 0; i < stack->count(); ++i) {
+            QSizePolicy p = stack->widget(i)->sizePolicy();
+            p.setVerticalPolicy(i == idx ? QSizePolicy::Preferred : QSizePolicy::Ignored);
+            stack->widget(i)->setSizePolicy(p);
+            }
+      stack->setCurrentIndex(idx);
+      stack->updateGeometry();
+      }
+
+//---------------------------------------------------------
 //   SynthControl
 //---------------------------------------------------------
 
@@ -77,6 +94,16 @@ SynthControl::SynthControl(QWidget* parent)
                   connect(gui, SIGNAL(valueChanged()), SLOT(setDirty()));
                   }
             }
+
+      effectC->clear();
+      for (Effect* e : synti->effectList(2)) {
+            effectC->addItem(tr(e->name()));
+            EffectGui* gui = e->gui();
+            if (gui) {
+                  effectStackC->addWidget(gui);
+                  connect(gui, SIGNAL(valueChanged()), SLOT(setDirty()));
+                  }
+            }
       readSettings();
 
       updateGui();
@@ -94,6 +121,7 @@ SynthControl::SynthControl(QWidget* parent)
       enablePlay = new EnablePlayForWidget(this);
       connect(effectA,      SIGNAL(currentIndexChanged(int)), SLOT(effectAChanged(int)));
       connect(effectB,      SIGNAL(currentIndexChanged(int)), SLOT(effectBChanged(int)));
+      connect(effectC,      SIGNAL(currentIndexChanged(int)), SLOT(effectCChanged(int)));
       connect(gainSlider,   SIGNAL(valueChanged(double,int)), SLOT(gainChanged(double,int)));
       connect(masterTuning, SIGNAL(valueChanged(double)),     SLOT(masterTuningChanged(double)));
       connect(changeTuningButton, SIGNAL(clicked()),          SLOT(changeMasterTuning()));
@@ -245,7 +273,7 @@ void SynthControl::stop()
 void SynthControl::effectAChanged(int idx)
       {
       synti->setEffect(0, idx);
-      effectStackA->setCurrentIndex(idx);
+      showEffect(effectStackA, idx);
       setDirty();
       }
 
@@ -256,7 +284,18 @@ void SynthControl::effectAChanged(int idx)
 void SynthControl::effectBChanged(int idx)
       {
       synti->setEffect(1, idx);
-      effectStackB->setCurrentIndex(idx);
+      showEffect(effectStackB, idx);
+      setDirty();
+      }
+
+//---------------------------------------------------------
+//   effectCChanged
+//---------------------------------------------------------
+
+void SynthControl::effectCChanged(int idx)
+      {
+      synti->setEffect(2, idx);
+      showEffect(effectStackC, idx);
       setDirty();
       }
 
@@ -449,15 +488,19 @@ void SynthControl::updateGui()
 
       int idx = synti->indexOfEffect(0);
       effectA->setCurrentIndex(idx);
-      effectStackA->setCurrentIndex(idx);
-      if (synti->effect(0) && synti->effect(0)->gui())
-            synti->effect(0)->gui()->updateValues();
-      if (synti->effect(1) && synti->effect(1)->gui())
-            synti->effect(1)->gui()->updateValues();
+      showEffect(effectStackA, idx);
+      for (int i = 0; i < MasterSynthesizer::MAX_EFFECTS; ++i) {
+            if (synti->effect(i) && synti->effect(i)->gui())
+                  synti->effect(i)->gui()->updateValues();
+            }
 
       idx = synti->indexOfEffect(1);
       effectB->setCurrentIndex(idx);
-      effectStackB->setCurrentIndex(idx);
+      showEffect(effectStackB, idx);
+
+      idx = synti->indexOfEffect(2);
+      effectC->setCurrentIndex(idx);
+      showEffect(effectStackC, idx);
       for (Synthesizer* s : synti->synthesizer()) {
             if (strcmp(s->name(), "Aeolus") == 0)    // no gui for aeolus
                   continue;

@@ -100,6 +100,7 @@
 
 #include "effects/compressor/compressor.h"
 #include "effects/convolution/convolution.h"
+#include "effects/equalizer/equalizer.h"
 #include "effects/noeffect/noeffect.h"
 #include "effects/zita1/zita.h"
 
@@ -4538,26 +4539,17 @@ MasterSynthesizer* synthesizerFactory()
 #ifdef ZERBERUS
       ms->registerSynthesizer(createZerberus());
 #endif
-      ms->registerEffect(0, new NoEffect);
-
+      for (int slot = 0; slot < MasterSynthesizer::MAX_EFFECTS; ++slot) {
+            ms->registerEffect(slot, new NoEffect);
 #ifdef ZITA_REVERB
-      ms->registerEffect(0, new ZitaReverb);
+            ms->registerEffect(slot, new ZitaReverb);
 #endif
-
-      ms->registerEffect(0, new Compressor);
-      ms->registerEffect(0, new ConvolutionReverb);
-      // ms->registerEffect(0, new Freeverb);
-      ms->registerEffect(1, new NoEffect);
-
-#ifdef ZITA_REVERB
-      ms->registerEffect(1, new ZitaReverb);
-#endif
-
-      ms->registerEffect(1, new Compressor);
-      ms->registerEffect(1, new ConvolutionReverb);
-      // ms->registerEffect(1, new Freeverb);
-      ms->setEffect(0, 1);
-      ms->setEffect(1, 0);
+            ms->registerEffect(slot, new Compressor);
+            // ms->registerEffect(slot, new Freeverb);
+            ms->registerEffect(slot, new ConvolutionReverb);
+            ms->registerEffect(slot, new Equalizer);
+            ms->setEffect(slot, slot == 0 ? 1 : 0);
+            }
       return ms;
       }
 

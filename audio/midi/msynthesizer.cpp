@@ -265,10 +265,10 @@ void MasterSynthesizer::setSampleRate(float val)
             s->init(_sampleRate);
             connect(s->gui(), SIGNAL(sfChanged()), SLOT(sfChanged()));
             }
-      for (Effect* e : _effectList[0])
-            e->init(_sampleRate);
-      for (Effect* e : _effectList[1])
-            e->init(_sampleRate);
+      for (const std::vector<Effect*>& list : _effectList) {
+            for (Effect* e : list)
+                  e->init(_sampleRate);
+            }
       lock2 = false;
       lock1 = false;
       }
@@ -294,17 +294,12 @@ void MasterSynthesizer::process(unsigned n, float* p)
                   s->process(n, p, effect1Buffer, effect2Buffer);
             }
 
-      if (_effect[0] && _effect[1]) {
-            memset(effect1Buffer, 0, n * sizeof(float) * 2);
-            _effect[0]->process(n, p, effect1Buffer);
-            _effect[1]->process(n, effect1Buffer, p);
-            }
-      else if (_effect[0] || _effect[1]) {
-            memcpy(effect1Buffer, p, n * sizeof(float) * 2);
-            if (_effect[0])
-                  _effect[0]->process(n, effect1Buffer, p);
-            else
-                  _effect[1]->process(n, effect1Buffer, p);
+      // the effects are connected in series
+      for (Effect* e : _effect) {
+            if (e) {
+                  memcpy(effect1Buffer, p, n * sizeof(float) * 2);
+                  e->process(n, effect1Buffer, p);
+                  }
             }
       float g = _gain * _boost;
       for (unsigned i = 0; i < n * 2; ++i)
@@ -342,8 +337,11 @@ int MasterSynthesizer::indexOfEffect(int ab)
 bool MasterSynthesizer::setState(const SynthesizerState& ss)
       {
       bool result = true;
+      int slot    = 0;        // effects are stored in the order of their slots
       for (const SynthesizerGroup& g : ss) {
             if (g.name() == "master") {
+                  // settings made by versions with two effects don't know about the third
+                  setEffect(2, 0);
                   for (const IdValue& v : g) {
                         switch (v.id) {
                               case 0:
@@ -366,6 +364,9 @@ bool MasterSynthesizer::setState(const SynthesizerState& ss)
                               case 5:
                                     setCcToUseIndex(v.data.toInt());
                                     break;
+                              case 6:
+                                    setEffect(2, indexOfEffect(2, v.data));
+                                    break;
                               default:
                                     qDebug("MasterSynthesizer::setState: unknown master id <%d>", v.id);
                               }
@@ -378,11 +379,16 @@ bool MasterSynthesizer::setState(const SynthesizerState& ss)
                         result = result && r;
                         }
                   else {
-                        if (effect(0) && effect(0)->name() == g.name())
-                              effect(0)->setState(g);
-                        else if (effect(1) && effect(1)->name() == g.name())
-                              effect(1)->setState(g);
-                        else
+                        bool found = false;
+                        for (int i = 0; i < MAX_EFFECTS && !found; ++i) {
+                              const int k = (slot + i) % MAX_EFFECTS;
+                              if (effect(k) && effect(k)->name() == g.name()) {
+                                    effect(k)->setState(g);
+                                    slot  = k + 1;
+                                    found = true;
+                                    }
+                              }
+                        if (!found)
                               qDebug("MasterSynthesizer::setState: unknown <%s>", qPrintable(g.name()));
                         }
                   }
@@ -405,13 +411,14 @@ SynthesizerState MasterSynthesizer::state() const
       g.push_back(IdValue(3, QString("%1").arg(masterTuning())));
       g.push_back(IdValue(4, QString("%1").arg(dynamicsMethod())));
       g.push_back(IdValue(5, QString("%1").arg(ccToUseIndex())));
+      g.push_back(IdValue(6, QString("%1").arg(_effect[2] ? _effect[2]->name() : "NoEffect")));
       ss.push_back(g);
       for (Synthesizer* s : _synthesizer)
             ss.push_back(s->state());
-      if (_effect[0])
-            ss.push_back(_effect[0]->state());
-      if (_effect[1])
-            ss.push_back(_effect[1]->state());
+      for (Effect* e : _effect) {
+            if (e)
+                  ss.push_back(e->state());
+            }
       return ss;
       }
 

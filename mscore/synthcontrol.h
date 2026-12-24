@@ -54,6 +54,7 @@ class SynthControl : public QWidget, Ui::SynthControl {
       void changeMasterTuning();
       void effectAChanged(int);
       void effectBChanged(int);
+      void effectCChanged(int);
       void loadButtonClicked();
       void saveButtonClicked();
       void storeButtonClicked();

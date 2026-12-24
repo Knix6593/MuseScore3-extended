@@ -46,7 +46,7 @@ class MasterSynthesizer : public QObject {
 
    public:
       static const int MAX_BUFFERSIZE = 8192;
-      static const int MAX_EFFECTS = 2;
+      static const int MAX_EFFECTS = 3;
       static constexpr float defaultGain = 0.1f;  // -20dB
 
    private:
@@ -54,7 +54,7 @@ class MasterSynthesizer : public QObject {
       std::atomic<bool> lock2      { true  };
       std::vector<Synthesizer*> _synthesizer;
       std::vector<Effect*> _effectList[MAX_EFFECTS];
-      Effect* _effect[MAX_EFFECTS]  { nullptr, nullptr };
+      Effect* _effect[MAX_EFFECTS]  { nullptr, nullptr, nullptr };
 
       float _sampleRate;
 

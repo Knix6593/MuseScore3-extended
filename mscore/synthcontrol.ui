@@ -144,20 +144,13 @@
        <string>Master Effects</string>
       </attribute>
       <layout class="QGridLayout" name="gridLayout_7">
-       <item row="1" column="0" colspan="6">
-        <widget class="QStackedWidget" name="effectStackA">
-         <property name="sizePolicy">
-          <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
-           <horstretch>0</horstretch>
-           <verstretch>0</verstretch>
-          </sizepolicy>
-         </property>
-        </widget>
-       </item>
-       <item row="0" column="3">
-        <widget class="QLabel" name="label_5">
+       <item row="0" column="0">
+        <widget class="QLabel" name="effectLabelA">
          <property name="text">
-          <string>Effect B:</string>
+          <string>Effect A:</string>
+         </property>
+         <property name="buddy">
+          <cstring>effectA</cstring>
          </property>
         </widget>
        </item>
@@ -174,24 +167,17 @@
          </property>
         </widget>
        </item>
-       <item row="2" column="0" colspan="6">
-        <widget class="QStackedWidget" name="effectStackB">
-         <property name="sizePolicy">
-          <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
-           <horstretch>0</horstretch>
-           <verstretch>0</verstretch>
-          </sizepolicy>
-         </property>
-        </widget>
-       </item>
-       <item row="0" column="0">
-        <widget class="QLabel" name="label_2">
+       <item row="0" column="2">
+        <widget class="QLabel" name="effectLabelB">
          <property name="text">
-          <string>Effect A:</string>
+          <string>Effect B:</string>
+         </property>
+         <property name="buddy">
+          <cstring>effectB</cstring>
          </property>
         </widget>
        </item>
-       <item row="0" column="4">
+       <item row="0" column="3">
         <widget class="QComboBox" name="effectB">
          <property name="sizePolicy">
           <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
@@ -204,18 +190,58 @@
          </property>
         </widget>
        </item>
-       <item row="0" column="2">
-        <spacer name="horizontalSpacer_4">
-         <property name="orientation">
-          <enum>Qt::Horizontal</enum>
+       <item row="0" column="4">
+        <widget class="QLabel" name="effectLabelC">
+         <property name="text">
+          <string>Effect C:</string>
          </property>
-         <property name="sizeHint" stdset="0">
-          <size>
-           <width>40</width>
-           <height>20</height>
-          </size>
+         <property name="buddy">
+          <cstring>effectC</cstring>
          </property>
-        </spacer>
+        </widget>
+       </item>
+       <item row="0" column="5">
+        <widget class="QComboBox" name="effectC">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
+         <property name="accessibleName">
+          <string>Effect C</string>
+         </property>
+        </widget>
+       </item>
+       <item row="1" column="0" colspan="6">
+        <widget class="QStackedWidget" name="effectStackA">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
+        </widget>
+       </item>
+       <item row="2" column="0" colspan="6">
+        <widget class="QStackedWidget" name="effectStackB">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
+        </widget>
+       </item>
+       <item row="3" column="0" colspan="6">
+        <widget class="QStackedWidget" name="effectStackC">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
+        </widget>
        </item>
       </layout>
      </widget>
@@ -457,6 +483,7 @@
   <tabstop>tabWidget</tabstop>
   <tabstop>effectA</tabstop>
   <tabstop>effectB</tabstop>
+  <tabstop>effectC</tabstop>
   <tabstop>masterTuning</tabstop>
   <tabstop>changeTuningButton</tabstop>
   <tabstop>gainSlider</tabstop>

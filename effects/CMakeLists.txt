@@ -38,6 +38,8 @@ add_library (effects STATIC
       compressor/compressorgui.cpp
       convolution/convolution.cpp
       convolution/convolutiongui.cpp
+      equalizer/equalizer.cpp
+      equalizer/equalizergui.cpp
       convolution/fftconvolver/AudioFFT.cpp
       convolution/fftconvolver/FFTConvolver.cpp
       convolution/fftconvolver/Utilities.cpp
