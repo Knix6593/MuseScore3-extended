@@ -1,6 +1,10 @@
 
 
 set(PIANOROLL_SRC
+    ${CMAKE_CURRENT_LIST_DIR}/humanizer.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/humanizer.h
+    ${CMAKE_CURRENT_LIST_DIR}/humanizerdialog.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/humanizerdialog.h
     ${CMAKE_CURRENT_LIST_DIR}/pianoroll.cpp
     ${CMAKE_CURRENT_LIST_DIR}/pianoroll.h
     ${CMAKE_CURRENT_LIST_DIR}/pianokeyboard.cpp
@@ -21,6 +25,7 @@ set(PIANOROLL_SRC
     )
 
 set(PIANOROLL_UI
+      ${CMAKE_CURRENT_LIST_DIR}/humanizerdialog.ui
       ${CMAKE_CURRENT_LIST_DIR}/pianolevelschooser.ui
       ${CMAKE_CURRENT_LIST_DIR}/notetweakerdialog.ui
     )

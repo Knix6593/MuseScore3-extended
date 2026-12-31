@@ -1045,4 +1045,15 @@ void PianoKeyboard::setPlaybackNotes(const QHash<int, const Note*>& notes)
       _playbackNotes = notes;
       update();
       }
+
+//---------------------------------------------------------
+//   forgetNotes
+//    They may be deleted soon. The editor sets them again.
+//---------------------------------------------------------
+
+void PianoKeyboard::forgetNotes()
+      {
+      _selectionNotes.clear();
+      _playbackNotes.clear();
+      }
 }

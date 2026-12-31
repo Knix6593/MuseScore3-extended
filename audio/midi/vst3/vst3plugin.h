@@ -34,6 +34,13 @@ namespace Ms {
 class PlayEvent;
 class Vst3ComponentHandler;
 class Vst3EditorDialog;
+class Vst3Plugin;
+
+// Lets a plug-in call back safely, from any thread and at any time
+struct Vst3PluginLink {
+      QMutex mutex;
+      Vst3Plugin* plugin { nullptr };           // 0 when the instrument is deleted
+      };
 
 class Vst3Plugin : public std::enable_shared_from_this<Vst3Plugin> {
       static constexpr int MAX_BLOCK_SIZE = 8192;
@@ -44,16 +51,20 @@ class Vst3Plugin : public std::enable_shared_from_this<Vst3Plugin> {
       Steinberg::IPtr<Steinberg::Vst::IComponent> _component;
       Steinberg::IPtr<Steinberg::Vst::IEditController> _controller;
       Steinberg::FUnknownPtr<Steinberg::Vst::IAudioProcessor> _processor;
-      Steinberg::FUnknownPtr<Vst3ComponentHandler> _componentHandler;
+      Steinberg::IPtr<Vst3ComponentHandler> _componentHandler;
 
       Steinberg::Vst::HostProcessData _processData;
       Steinberg::Vst::ProcessContext _processContext {};
       Steinberg::Vst::EventList _events;
       Steinberg::Vst::ParameterChanges _parameters;
+      Steinberg::Vst::EventList _outputEvents;              // ignored, but some plug-ins
+      Steinberg::Vst::ParameterChanges _outputParameters;   // write to them unchecked
       std::map<int, Steinberg::Vst::ParamID> _midiParameters;
       std::array<bool, 128> _activeNotes {};
       std::array<float, 128> _activeNoteTunings {};
       std::array<float, 128> _activeNoteVelocities {};
+
+      std::shared_ptr<Vst3PluginLink> _link;
 
       QMutex _processMutex;
       QMutex _pendingParametersMutex;
@@ -70,6 +81,8 @@ class Vst3Plugin : public std::enable_shared_from_this<Vst3Plugin> {
       bool _offline { false };
       QPointer<Vst3EditorDialog> _editor;
 
+      void restart(Steinberg::int32 flags);
+      void prepareBuffers();
       void addParameterChange(Steinberg::Vst::ParamID, Steinberg::Vst::ParamValue);
       void queueController(int, double);
       bool activateBuses();

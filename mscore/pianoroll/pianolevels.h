@@ -101,8 +101,10 @@ class PianoLevels : public QWidget
       int minBeatGap;
 
       QList<Note*> noteList;
+      bool _notesOutdated { false };
       QHash<int, QVector<Note*>> _noteTimeBuckets;
 
+      bool event(QEvent*) override;
       virtual void paintEvent(QPaintEvent*);
       virtual void mousePressEvent(QMouseEvent*);
       virtual void mouseReleaseEvent(QMouseEvent* event);
@@ -201,6 +203,8 @@ public:
       void setOrientation(PianoRollOrientation);
       void setScore(Score*, Pos* locator);
       Staff* staff() { return _staff; }
+      void setNotesOutdated() { _notesOutdated = true; }
+      void finishDrag();
       void setEditableStaff(Staff* st);
       void setStaff(Staff*, Pos* locator);
       void updateNotes();

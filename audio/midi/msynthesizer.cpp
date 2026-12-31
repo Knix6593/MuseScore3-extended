@@ -334,8 +334,10 @@ void MasterSynthesizer::process(unsigned n, float* p)
             return;
             }
       // avoid overflow
-      if (n > MAX_BUFFERSIZE / 2)
+      if (n > MAX_BUFFERSIZE / 2) {
+            lock1 = false;          // or setEffect() waits forever
             return;
+            }
       for (Synthesizer* s : _synthesizer) {
             if (s->active())
                   s->process(n, p, effect1Buffer, effect2Buffer);

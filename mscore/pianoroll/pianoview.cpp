@@ -1508,6 +1508,7 @@ void PianoView::moveLocator(int /*i*/)
 
 void PianoView::setPlaybackNoteEvents(const QHash<const Note*, QSet<int>>& events)
       {
+      refreshNotes();
       if (_playbackNoteEvents == events)
             return;
 
@@ -2593,6 +2594,12 @@ void PianoView::showPopupMenu(const QPoint& posGlobal)
 
       act = new QAction(tr("Set Voice 4"));
       connect(act, &QAction::triggered, this, [this](){this->setNotesToVoice(3);});
+      popup.addAction(act);
+
+      popup.addSeparator();
+
+      act = new QAction(tr("Humanize…"));
+      connect(act, &QAction::triggered, this, &PianoView::showHumanizerRequest);
       popup.addAction(act);
 
       popup.addSeparator();
@@ -4193,6 +4200,7 @@ void PianoView::eraseNote(Note* note)
       {
       if (!note)
             return;
+      refreshNotes();
 
       Score* score = currentScore();
       Note* noteStart = note->firstTiedNote();
@@ -5567,6 +5575,7 @@ bool PianoView::cutChordRest(ChordRest* targetCr,
 
 PianoItem* PianoView::pickNote(int tick, int pitch)
       {
+      refreshNotes();
       const QVector<PianoItem*> candidates =
             noteCandidatesForTickRange(tick, tick);
 
@@ -5584,6 +5593,7 @@ PianoItem* PianoView::pickNote(int tick, int pitch)
 
 PianoItem* PianoView::pickNote(const QPointF& pos)
       {
+      refreshNotes();
       const int tick = scenePosToTick(pos);
 
       const QVector<PianoItem*> candidates =
@@ -5709,6 +5719,7 @@ void PianoView::selectItem(PianoItem* item, NoteSelectType selType)
 
 void PianoView::selectNotes(int startTick, int endTick, int lowPitch, int highPitch, NoteSelectType selType)
       {
+      refreshNotes();
       Score* score = currentScore();
       //score->masterScore()->cmdState().reset();      // DEBUG: should not be necessary
       score->startCmd();
@@ -6248,12 +6259,30 @@ void PianoView::updateNotes()
       scene()->blockSignals(true);
       scene()->clearFocus();
       scene()->clear();
+      _notesOutdated = true;
+      refreshNotes();
+      scene()->blockSignals(false);
+      scene()->update(sceneRect());
+      }
+
+//---------------------------------------------------------
+//   refreshNotes
+//    After a change of the score the list of notes is made
+//    again when MuseScore is idle. Until then it may contain
+//    notes which are deleted already. So this must be called
+//    before the list is used, except right after a command
+//    which can't have changed any notes.
+//---------------------------------------------------------
+
+void PianoView::refreshNotes()
+      {
+      if (!_notesOutdated)
+            return;
+      _notesOutdated = false;
       clearNoteData();
 
-      if (!_staff) {
-            scene()->blockSignals(false);
+      if (!_staff || _staff->idx() == -1)       // no staff, or it was removed
             return;
-            }
 
       const Score* const score = currentScore();
       const QVector<int> tracks =
@@ -6267,9 +6296,43 @@ void PianoView::updateNotes()
                         addChord(toChord(e));
                   }
             }
+      }
 
-      scene()->blockSignals(false);
-      scene()->update(sceneRect());
+//---------------------------------------------------------
+//   viewportEvent
+//    all mouse and paint events
+//---------------------------------------------------------
+
+bool PianoView::viewportEvent(QEvent* event)
+      {
+      refreshNotes();
+      return QGraphicsView::viewportEvent(event);
+      }
+
+//---------------------------------------------------------
+//   cancelDrag
+//    What was done so far stays, as one undo step.
+//---------------------------------------------------------
+
+void PianoView::cancelDrag()
+      {
+      if (!_mouseDown && !_dragStarted)
+            return;
+      if (_staff) {
+            finishDragUndoGroup(_cutDrag.undoStartIdx);
+            finishDragUndoGroup(_tieDrag.undoStartIdx);
+            finishDragUndoGroup(_paintDrag.undoStartIdx);
+            finishDragUndoGroup(_onsetPaint.undoStartIdx);
+            }
+      // these may be deleted by the next command
+      _paintDrag.selectedNotes.clear();
+      _onsetPaint.notes.clear();
+      _tieDrag.targets.clear();
+
+      _dragStyle     = DragStyle::CANCELLED;    // until the button is released
+      _dragNoteCache = "";
+      _dragStarted   = false;
+      scene()->update();
       }
 
 //---------------------------------------------------------
@@ -6279,6 +6342,10 @@ void PianoView::updateNotes()
 void PianoView::clearNoteData()
       {
       _noteTimeBuckets.clear();
+
+      // these may point to notes which are deleted by now
+      _playbackNoteEvents.clear();
+      _levelInteractionNotes.clear();
 
       for (int i = 0; i < _noteList.size(); ++i)
             delete _noteList[i];
@@ -6293,6 +6360,7 @@ void PianoView::clearNoteData()
 
 QList<PianoItem*> PianoView::getSelectedItems()
       {
+      refreshNotes();
       QList<PianoItem*> items;
 
       for (PianoItem* item : qAsConst(_noteList)) {
@@ -6331,6 +6399,7 @@ void PianoView::showNoteTweaker()
 
 void PianoView::setNotesToVoice(int voice)
       {
+      refreshNotes();
       if (!_staff || _noteList.isEmpty())
             return;
 
@@ -6354,6 +6423,7 @@ void PianoView::setNotesToVoice(int voice)
 
 void PianoView::setSelectedNoteColor()
       {
+      refreshNotes();
       if (!_staff || _noteList.isEmpty())
             return;
 
@@ -6399,6 +6469,7 @@ void PianoView::setSelectedNoteColor()
 
 void PianoView::resetSelectedNoteColor()
       {
+      refreshNotes();
       if (!_staff || _noteList.isEmpty())
             return;
 
@@ -6525,6 +6596,7 @@ void PianoView::setSubdiv(int value)
 
 QString PianoView::serializeSelectedNotes()
       {
+      refreshNotes();
       Fraction firstTick;
       bool init = false;
       for (int i = 0; i < _noteList.size(); ++i) {

@@ -2440,12 +2440,27 @@ void InsertTimeUnmanagedSpanner::flip(EditData*)
 //   ChangeNoteEvent::flip
 //---------------------------------------------------------
 
+ChangeNoteEvent::ChangeNoteEvent(Note* n, const NoteEvent* oe, const NoteEvent& ne)
+   : note(n), index(-1), newEvent(ne), newPetype(PlayEventType::User)
+      {
+      const NoteEventList& events = static_cast<const Note*>(n)->playEvents();
+      for (int i = 0; i < events.size(); ++i) {
+            if (&events.at(i) == oe) {
+                  index = i;
+                  break;
+                  }
+            }
+      }
+
 void ChangeNoteEvent::flip(EditData*)
       {
+      NoteEventList& events = note->playEvents();
+      if (index < 0 || index >= events.size()) {
+            qWarning("ChangeNoteEvent: no such play event");
+            return;
+            }
       note->score()->setPlaylistDirty();
-      NoteEvent e = *oldEvent;
-      *oldEvent   = newEvent;
-      newEvent    = e;
+      std::swap(events[index], newEvent);
       // Get a copy of the current playEventType.
       PlayEventType petval = note->chord()->playEventType();
       // Replace current setting with new setting.

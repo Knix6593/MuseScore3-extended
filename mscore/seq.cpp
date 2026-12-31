@@ -172,6 +172,7 @@ Seq::Seq()
       oggInit  = false;
       _driver  = 0;
       playPos  = events.cbegin();
+      guiPos   = events.cend();
       playFrame  = 0;
 
       metronomeVolumeValue =
@@ -423,7 +424,7 @@ void Seq::start()
 
       mscore->moveControlCursor();
 
-      allowBackgroundRendering = true;
+      allowRendering = true;
       if (MScore::pedalGap > 0 && renderedRelTempo != cs->tempomap()->relTempo())
             setPlaylistChanged();         // the pedal gap is measured in real time
       prepareInstruments();
@@ -464,7 +465,7 @@ void Seq::stop()
       if (seqStopped && driverStopped)
             return;
 
-      allowBackgroundRendering = false;
+      allowRendering = false;
       if (oggInit) {
             ov_clear(&vf);
             oggInit = false;
@@ -475,8 +476,6 @@ void Seq::stop()
             stopTransport();
       if (cv)
             cv->setCursorOn(false);
-      if (midiRenderFuture.isRunning())
-            midiRenderFuture.waitForFinished();
       if (cs) {
             cs->setUpdateAll();
             cs->update();
@@ -660,6 +659,24 @@ void Seq::seqMessage(int msg, int arg)
                         }
                   break;
 
+            case 'p':         // note on, for the on-screen keyboard
+            case 'r': {       // note off
+                  PianoTools* piano = mscore->pianoTools();
+                  if (piano && piano->isVisible()) {
+                        if (msg == 'p')
+                              piano->pressPlaybackPitch(arg);
+                        else
+                              piano->releasePlaybackPitch(arg);
+                        }
+                  break;
+                  }
+            case 'c': {       // all notes off
+                  PianoTools* piano = mscore->pianoTools();
+                  if (piano && !piano->pressedPlaybackPitches().isEmpty())
+                        piano->setPlaybackNotes(QList<const Note*>());
+                  break;
+                  }
+
             case '1':         // PLAY
                   emit started();
 //                  heartBeatTimer->start(1000/guiRefresh);
@@ -679,7 +696,6 @@ void Seq::seqMessage(int msg, int arg)
 void Seq::playEvent(const NPlayEvent& event, unsigned framePos)
       {
       int type = event.type();
-      PianoTools* piano = mscore->pianoTools();
       if (type == ME_NOTEON) {
             if (!event.isMuted()) {
                   if (event.discard()) { // ignore noteoff but restrike noteon
@@ -689,12 +705,10 @@ void Seq::playEvent(const NPlayEvent& event, unsigned framePos)
                               return;
                         }
                   putEvent(event, framePos);
-                  if (piano && piano->isVisible()) {
-                        if (event.velo() > 0)
-                              piano->pressPlaybackPitch(event.pitch());
-                        else // Note-offs are synthesized as ME_NOTEON with 0 velocity
-                              piano->releasePlaybackPitch(event.pitch());
-                        }
+                  // This is the audio thread, the on-screen keyboard is updated
+                  // by the GUI thread, see seqMessage().
+                  // Note-offs are synthesized as ME_NOTEON with 0 velocity
+                  emit toGui(event.velo() > 0 ? 'p' : 'r', event.pitch());
                   }
             }
       else if (type == ME_CONTROLLER || type == ME_PITCHBEND || type == ME_AFTERTOUCH || type == ME_POLYAFTER)
@@ -764,12 +778,8 @@ void Seq::processMessages()
                   case SeqMsgId::ALL_NOTE_OFF:
                         {
                         _synti->allNotesOff(msg.intVal);
-                        PianoTools* piano = mscore->pianoTools();
-                        // PianoTools here returns the playback pitches by-value
-                        // to ensure no discrepancy while erasing items from
-                        // the _pressedPlaybackPitches container
-                        for (int pressedPitch : piano->pressedPlaybackPitches())
-                              piano->releasePlaybackPitch(pressedPitch);
+                        // The keyboard is a widget, only the GUI thread may touch it
+                        emit toGui('c');
                         }
                         break;
                   case SeqMsgId::INDEPENDENT_METRONOME_ENABLED:
@@ -1554,14 +1564,14 @@ void Seq::collectEvents(int utick)
 
       mutex.lock();
 
-      if (midiRenderFuture.isRunning())
-            midiRenderFuture.waitForFinished();
+      QMutexLocker renderLocker(&midiRenderMutex);
 
       if (playlistChanged) {
             midi.setScoreChanged();
             events.clear();
             renderEvents.clear();
             renderEventsStatus.clear();
+            guiPos = events.cend();       // pointed into the old events
             }
       else if (!renderEvents.empty()) {
             events.insert(renderEvents.begin(), renderEvents.end());
@@ -1578,6 +1588,8 @@ void Seq::collectEvents(int utick)
             }
 
       updateEventsEnd();
+      if (guiPos == events.cend())
+            guiPos = events.lower_bound(utick);
       // While playing, playPos belongs to the audio thread, which plays the
       // current event and only then locks to step on; moving it from here can
       // leave it at end() (find() is an exact match), which the audio thread
@@ -1587,40 +1599,46 @@ void Seq::collectEvents(int utick)
             playPos = mscore->loop() ? events.find(cs->loopInTick().ticks()) : events.cbegin();
       playlistChanged = false;
       renderedRelTempo = cs->tempomap()->relTempo();
+      renderLocker.unlock();
       mutex.unlock();
       }
 
 //---------------------------------------------------------
-//   ensureBufferAsync
+//   ensureBuffer
+//    Keep some measures rendered in advance while playing.
+//
+//    Called from the gui thread, and rendering must stay there: it
+//    replaces the play events of the notes and the velocities of
+//    the staves. The piano roll reads both whenever it is painted.
+//    The audio thread only needs "mutex", so don't hold that one
+//    while rendering.
 //---------------------------------------------------------
 
-void Seq::ensureBufferAsync(int utick)
+void Seq::ensureBuffer(int utick)
       {
-      if (mutex.tryLock()) { // sync with possible collectEvents calls
+      if (!allowRendering || !mutex.tryLock())        // sync with possible collectEvents calls
+            return;
 
-            if (midiRenderFuture.isRunning() || !allowBackgroundRendering) {
-                  mutex.unlock();
-                  return;
-                  }
-
-            if (!renderEvents.empty()) {
-                  // TODO: use C++17 map::merge()?
-                  events.insert(renderEvents.begin(), renderEvents.end());
-                  updateEventsEnd();
-                  renderEvents.clear();
-                  }
-
-            const int unrenderedUtick = renderEventsStatus.occupiedRangeEnd(utick);
-            if (unrenderedUtick - utick < minUtickBufferSize) {
-                  const MidiRenderer::Chunk chunk = midi.getChunkAt(unrenderedUtick);
-                  if (chunk) {
-                        midiRenderFuture = QtConcurrent::run([this, chunk]() {
-                              renderChunk(chunk, &renderEvents);
-                              });
-                        }
-                  }
+      if (!midiRenderMutex.tryLock()) {
             mutex.unlock();
+            return;
             }
+
+      if (!renderEvents.empty()) {
+            // TODO: use C++17 map::merge()?
+            events.insert(renderEvents.begin(), renderEvents.end());
+            updateEventsEnd();
+            renderEvents.clear();
+            }
+      mutex.unlock();
+
+      const int unrenderedUtick = renderEventsStatus.occupiedRangeEnd(utick);
+      if (unrenderedUtick - utick < minUtickBufferSize) {
+            const MidiRenderer::Chunk chunk = midi.getChunkAt(unrenderedUtick);
+            if (chunk)
+                  renderChunk(chunk, &renderEvents);
+            }
+      midiRenderMutex.unlock();
       }
 
 //---------------------------------------------------------
@@ -2392,7 +2410,14 @@ void Seq::stopNotes(int channel, bool realTime)
                   send(NPlayEvent(ME_PITCHBEND,  channel, 0, 64));
             }
       if (cachedPrefs.useAlsaAudio || cachedPrefs.useJackAudio || cachedPrefs.usePulseAudio || cachedPrefs.usePortAudio) {
-            guiToSeq(SeqMsg(SeqMsgId::ALL_NOTE_OFF, channel));
+            if (realTime) {
+                  // This is the thread which empties the fifo. The fifo allows
+                  // one writer only, and waiting for space would never end.
+                  _synti->allNotesOff(channel);
+                  emit toGui('c');
+                  }
+            else
+                  guiToSeq(SeqMsg(SeqMsgId::ALL_NOTE_OFF, channel));
             }
       }
 
@@ -2423,6 +2448,8 @@ void Seq::sendEvent(const NPlayEvent& ev)
 
 void Seq::nextMeasure()
       {
+      if (!cs || guiPos == events.cend())
+            return;
       Measure* m = cs->tick2measure(Fraction::fromTicks(guiPos->first));
       if (m) {
             if (m->nextMeasure())
@@ -2437,6 +2464,8 @@ void Seq::nextMeasure()
 
 void Seq::nextChord()
       {
+      if (!cs || guiPos == events.cend())
+            return;
       int t = guiPos->first;
       for (auto i = guiPos; i != eventsEnd; ++i) {
             if (i->second.type() == ME_NOTEON && i->first > t && i->second.velo()) {
@@ -2453,7 +2482,7 @@ void Seq::nextChord()
 void Seq::prevMeasure()
       {
       auto i = guiPos;
-      if (i == events.begin())
+      if (!cs || i == events.cbegin())
             return;
       --i;
       Measure* m = cs->tick2measure(Fraction::fromTicks(i->first));
@@ -2470,6 +2499,8 @@ void Seq::prevMeasure()
 
 void Seq::prevChord()
       {
+      if (!cs || playPos == events.cend())
+            return;
       int t  = playPos->first;
       //find the chord just before playpos
       EventMap::const_iterator i = events.upper_bound(cs->repeatList().tick2utick(t));
@@ -2652,7 +2683,7 @@ void Seq::heartBeatTimeout()
             --ppos;
       mutex.unlock();
 
-      ensureBufferAsync(ppos->first);
+      ensureBuffer(ppos->first);
 
       if (cs && cs->sigmap()->timesig(getCurTick()).nominal()!=prevTimeSig) {
             prevTimeSig = cs->sigmap()->timesig(getCurTick()).nominal();

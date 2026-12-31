@@ -200,6 +200,7 @@ class PianoKeyboard : public QWidget {
 
       void setSelectionNotes(const QHash<int, const Note*>& notes);
       void setPlaybackNotes(const QHash<int, const Note*>& notes);
+      void forgetNotes();
       void setColoring(Coloring);
       void setUseNoteColors(bool);
       void set88KeyView(bool);

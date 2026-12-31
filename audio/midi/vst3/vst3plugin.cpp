@@ -11,6 +11,7 @@
 
 #include <QApplication>
 #include <QDebug>
+#include <QTimer>
 
 #include "audio/midi/event.h"
 #include "vst3componenthandler.h"
@@ -37,16 +38,42 @@ ParamValue normalized7Bit(int value)
       return std::max(0.0, std::min(1.0, value / 127.0));
       }
 
+//---------------------------------------------------------
+//   loadModule
+//    Every Module calls ExitDll of the plug-in when it is
+//    deleted, although other instruments may still use the same
+//    file. Many plug-ins also have threads which run on for a
+//    while. So a file is loaded once and stays loaded until
+//    MuseScore ends. Main thread only.
+//---------------------------------------------------------
+
+Module::Ptr loadModule(const QString& path, std::string& error)
+      {
+      // never deleted: unloading at exit is just as dangerous
+      static auto* modules = new std::map<QString, Module::Ptr>;
+      auto it = modules->find(path);
+      if (it != modules->end())
+            return it->second;
+      Module::Ptr module = Module::create(path.toStdString(), error);
+      if (module)
+            (*modules)[path] = module;
+      return module;
+      }
+
 } // namespace
 
 Vst3Plugin::Vst3Plugin(const Vst3PluginDescriptor& descriptor)
-   : _descriptor(descriptor), _events(512)
+   : _descriptor(descriptor), _events(512), _outputEvents(512)
       {
       }
 
 Vst3Plugin::~Vst3Plugin()
       {
       _initialized.store(false, std::memory_order_release);
+      if (_link) {
+            QMutexLocker linkLocker(&_link->mutex);
+            _link->plugin = nullptr;
+            }
 
       QMutexLocker locker(&_processMutex);
       if (_processor)
@@ -71,7 +98,7 @@ bool Vst3Plugin::initialize(float sampleRate, const Vst3PluginState* state, bool
             return true;
 
       std::string error;
-      _module = Module::create(_descriptor.path.toStdString(), error);
+      _module = loadModule(_descriptor.path, error);
       if (!_module) {
             qWarning() << "Unable to load VST3 module" << _descriptor.path << QString::fromStdString(error);
             return false;
@@ -110,9 +137,29 @@ bool Vst3Plugin::initialize(float sampleRate, const Vst3PluginState* state, bool
             return false;
             }
 
-      _componentHandler = new Vst3ComponentHandler(
-         [this](ParamID id, ParamValue value) { addParameterChange(id, value); },
-         [this]() { _dirty.store(true, std::memory_order_release); });
+      // A plug-in may keep the handler and use it when this object is gone already
+      _link         = std::make_shared<Vst3PluginLink>();
+      _link->plugin = this;
+      const std::shared_ptr<Vst3PluginLink> link = _link;
+      const std::weak_ptr<Vst3Plugin> weak       = shared_from_this();
+      _componentHandler = owned(new Vst3ComponentHandler(
+         [link](ParamID id, ParamValue value) {
+            QMutexLocker locker(&link->mutex);
+            if (link->plugin)
+                  link->plugin->addParameterChange(id, value);
+            },
+         [link]() {
+            QMutexLocker locker(&link->mutex);
+            if (link->plugin)
+                  link->plugin->_dirty.store(true, std::memory_order_release);
+            },
+         [weak](int32 flags) {
+            // Never at once: we may be called from inside the plug-in, with _processMutex locked
+            QTimer::singleShot(0, qApp, [weak, flags]() {
+                  if (std::shared_ptr<Vst3Plugin> p = weak.lock())
+                        p->restart(flags);
+                  });
+            }));
       _controller->setComponentHandler(_componentHandler);
 
       _sampleRate = sampleRate;
@@ -182,18 +229,12 @@ bool Vst3Plugin::setupProcessing()
             return false;
             }
 
-      _processData.prepare(*_component, MAX_BLOCK_SIZE, kSample32);
-      for (int bus = 0; bus < _processData.numInputs; ++bus) {
-            AudioBusBuffers& input = _processData.inputs[bus];
-            for (int channel = 0; channel < input.numChannels; ++channel) {
-                  if (input.channelBuffers32[channel])
-                        std::fill(input.channelBuffers32[channel], input.channelBuffers32[channel] + MAX_BLOCK_SIZE, 0.0f);
-                  }
-            input.silenceFlags = ~uint64(0);
-            }
+      prepareBuffers();
       _processData.processMode = setup.processMode;
       _processData.inputEvents = &_events;
       _processData.inputParameterChanges = &_parameters;
+      _processData.outputEvents = &_outputEvents;
+      _processData.outputParameterChanges = &_outputParameters;
       _processData.processContext = &_processContext;
 
       const tresult activeResult = _component->setActive(true);
@@ -212,6 +253,54 @@ bool Vst3Plugin::setupProcessing()
       return true;
       }
 
+//---------------------------------------------------------
+//   prepareBuffers
+//---------------------------------------------------------
+
+void Vst3Plugin::prepareBuffers()
+      {
+      _processData.prepare(*_component, MAX_BLOCK_SIZE, kSample32);
+      for (int bus = 0; bus < _processData.numInputs; ++bus) {
+            AudioBusBuffers& input = _processData.inputs[bus];
+            for (int channel = 0; channel < input.numChannels; ++channel) {
+                  if (input.channelBuffers32[channel])
+                        std::fill(input.channelBuffers32[channel], input.channelBuffers32[channel] + MAX_BLOCK_SIZE, 0.0f);
+                  }
+            input.silenceFlags = ~uint64(0);
+            }
+      }
+
+//---------------------------------------------------------
+//   restart
+//    The plug-in has changed. Samplers get other outputs when
+//    they load an instrument, and then write into buffers
+//    which don't exist, unless these are allocated again.
+//---------------------------------------------------------
+
+void Vst3Plugin::restart(int32 flags)
+      {
+      if (!initialized())
+            return;
+      QMutexLocker locker(&_processMutex);
+      if (flags & (kIoChanged | kReloadComponent)) {
+            _processor->setProcessing(false);
+            _component->setActive(false);
+            bool ok = activateBuses();
+            prepareBuffers();
+            ok = resultOk(_component->setActive(true)) && ok;
+            _processor->setProcessing(true);
+            if (!ok) {
+                  qWarning() << "VST3 instrument could not be restarted" << _descriptor.displayName();
+                  _initialized.store(false, std::memory_order_release);
+                  return;
+                  }
+            }
+      if (flags & (kMidiCCAssignmentChanged | kIoChanged | kReloadComponent)) {
+            _midiParameters.clear();
+            buildMidiMapping();
+            }
+      }
+
 void Vst3Plugin::buildMidiMapping()
       {
       FUnknownPtr<IMidiMapping> mapping(_controller);
@@ -228,8 +317,17 @@ void Vst3Plugin::buildMidiMapping()
 
 void Vst3Plugin::addParameterChange(ParamID id, ParamValue value)
       {
+      value = std::max(0.0, std::min(1.0, value));
       QMutexLocker locker(&_pendingParametersMutex);
-      _pendingParameters.emplace_back(id, std::max(0.0, std::min(1.0, value)));
+      // Nobody fetches these while the synthesizer is inactive. All of them get
+      // the same time in the next block, so only the last value counts.
+      for (auto& change : _pendingParameters) {
+            if (change.first == id) {
+                  change.second = value;
+                  return;
+                  }
+            }
+      _pendingParameters.emplace_back(id, value);
       }
 
 void Vst3Plugin::queueController(int controller, double value)
@@ -403,6 +501,8 @@ void Vst3Plugin::process(unsigned frames, float* interleavedStereo)
 
       _events.clear();
       _parameters.clearQueue();
+      _outputEvents.clear();
+      _outputParameters.clearQueue();
       _samplePosition += frames;
       }
 

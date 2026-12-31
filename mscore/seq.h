@@ -169,9 +169,8 @@ class Seq : public QObject, public Sequencer {
       EventMap renderEvents;              // event list that is rendered in background
       RangeMap renderEventsStatus;
       MidiRenderer midi;
-      QFuture<void> midiRenderFuture;
-      bool allowBackgroundRendering = false; // should be set to true only when playing, so no
-                                             // score changes are possible.
+      QMutex midiRenderMutex;
+      bool allowRendering = false;        // only while playing
       EventMap countInEvents;             // playlist of any metronome countin clicks
       bool loopSeekPending { false };     // audio thread only: loop restart ('3') sent, its SEEK not yet received
       QQueue<NPlayEvent> _liveEventQueue; // playlist for score editing and note entry (rendered live)
@@ -362,7 +361,7 @@ class Seq : public QObject, public Sequencer {
       const QList<ActiveNoteEventInfo>& activeNoteEvents() const;
 
       void collectEvents(int utick);
-      void ensureBufferAsync(int utick);
+      void ensureBuffer(int utick);
       void guiStop();
       void stopWait();
       void setLoopIn();

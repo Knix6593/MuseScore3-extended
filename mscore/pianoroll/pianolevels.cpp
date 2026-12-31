@@ -25,6 +25,7 @@
 #include "pianolevelsfilter.h"
 #include "preferences.h"
 
+#include "libmscore/undo.h"
 #include "libmscore/chord.h"
 #include "libmscore/note.h"
 #include "libmscore/noteevent.h"
@@ -116,6 +117,11 @@ void PianoLevels::setOrientation(PianoRollOrientation o)
 
 void PianoLevels::setScore(Score* s, Pos* lc)
       {
+      if (_score != s) {
+            if (!s)                 // the old one may be deleted already
+                  _edit.commandActive = false;
+            finishDrag();
+            }
       _score = s;
       _locator = lc;
       if (_score)
@@ -1351,18 +1357,44 @@ void PianoLevels::mousePressEvent(QMouseEvent* e)
 void PianoLevels::mouseReleaseEvent(QMouseEvent* e)
       {
       if (e->button() == Qt::LeftButton) {
-            if (_edit.commandActive && _score) {
-                  _score->endCmd();
-                  _edit.commandActive = false;
-                  }
-
-            clearLevelInteraction();
-
-            _edit.mouseDown= false;
-            _edit.dragging = false;
-
-            update();
+            finishDrag();
             }
+      }
+
+//---------------------------------------------------------
+//   finishDrag
+//    The command is active from pressing to releasing the
+//    mouse button.
+//---------------------------------------------------------
+
+void PianoLevels::finishDrag()
+      {
+      if (!_edit.mouseDown && !_edit.commandActive)
+            return;
+
+      // endCmd() can bring us here again
+      const bool commandActive = _edit.commandActive;
+      _edit.commandActive = false;
+      _edit.mouseDown     = false;
+      _edit.dragging      = false;
+      clearLevelInteraction();
+
+      if (commandActive && _score && _score->undoStack()->active())
+            _score->endCmd();
+
+      update();
+      }
+
+//---------------------------------------------------------
+//   event
+//---------------------------------------------------------
+
+bool PianoLevels::event(QEvent* event)
+      {
+      // the notes may be deleted already, see PianoView::refreshNotes()
+      if (_notesOutdated)
+            updateNotes();
+      return QWidget::event(event);
       }
 
 //---------------------------------------------------------
@@ -1373,6 +1405,10 @@ void PianoLevels::mouseMoveEvent(QMouseEvent* e)
       {
       const int modifiers = QGuiApplication::keyboardModifiers();
       const bool bnShift = modifiers & Qt::ShiftModifier;
+
+      // another command, such as delete, has ended ours
+      if (_edit.commandActive && _score && !_score->undoStack()->active())
+            finishDrag();
 
       if (_edit.mouseDown) {
             if (!_edit.dragging) {
@@ -1570,9 +1606,10 @@ void PianoLevels::addChord(Chord* chord)
 
 void PianoLevels::updateNotes()
       {
+      _notesOutdated = false;
       clearNoteData();
 
-      if (!_staff)
+      if (!_staff || _staff->idx() == -1)
             return;
 
       const Score* const score = _staff->score();

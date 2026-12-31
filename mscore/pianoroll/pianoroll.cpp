@@ -28,6 +28,7 @@
 #include "scoreview.h"
 #include "preferences.h"
 #include "notetweakerdialog.h"
+#include "humanizerdialog.h"
 #include "libmscore/accidental.h"
 #include "libmscore/staff.h"
 #include "libmscore/measure.h"
@@ -120,6 +121,7 @@ PianorollEditor::PianorollEditor(QWidget* parent)
       connect(ag, SIGNAL(triggered(QAction*)), this, SLOT(handleAction(QAction*)));
 
       noteTweakerDlg = new NoteTweakerDialog(this);
+      humanizerDlg   = new HumanizerDialog(this);
 
 
       QWidget* mainWidget = new QWidget;
@@ -367,6 +369,11 @@ PianorollEditor::PianorollEditor(QWidget* parent)
 
       connect(regroupVoicingAction, &QAction::triggered,
               this, &PianorollEditor::regroupSelectedVoicing);
+
+      humanizeAction = tbMain->addAction(QCoreApplication::translate("Ms::PianorollEditor", "Humanize…"));
+      humanizeAction->setToolTip(QCoreApplication::translate("Ms::PianorollEditor", "Vary velocity and timing of the selected notes"));
+      connect(humanizeAction, &QAction::triggered,
+              this, &PianorollEditor::showHumanizer);
 
       createEditToolbars(toolbarIconSize);
 
@@ -701,6 +708,8 @@ void PianorollEditor::retranslate()
             veloType->setItemText(userIndex, QCoreApplication::translate("Ms::PianorollEditor", "User"));
       }
 
+      humanizeAction->setText(QCoreApplication::translate("Ms::PianorollEditor", "Humanize…"));
+      humanizeAction->setToolTip(QCoreApplication::translate("Ms::PianorollEditor", "Vary velocity and timing of the selected notes"));
       regroupVoicingAction->setText(QCoreApplication::translate("Ms::PianorollEditor", "Regroup Voicing"));
       regroupVoicingAction->setToolTip(QCoreApplication::translate("Ms::PianorollEditor", "Regroup existing voices by pitch order"));
 
@@ -1423,6 +1432,9 @@ void PianorollEditor::connectEditorSignals(
             SIGNAL(showNoteTweakerRequest()),
             SLOT(showNoteTweaker()));
 
+      connect(pianoView, &PianoView::showHumanizerRequest,
+              this, &PianorollEditor::showHumanizer);
+
       connect(
             pianoKbd,
             SIGNAL(keyPressed(int,int)),
@@ -1694,6 +1706,42 @@ void PianorollEditor::showNoteTweaker()
       }
 
 //---------------------------------------------------------
+//   showHumanizer
+//---------------------------------------------------------
+
+void PianorollEditor::showHumanizer()
+      {
+      humanizerDlg->show();
+      humanizerDlg->raise();
+      humanizerDlg->activateWindow();
+      }
+
+//---------------------------------------------------------
+//   selectedNotes
+//---------------------------------------------------------
+
+QList<Note*> PianorollEditor::selectedNotes() const
+      {
+      QList<Note*> notes;
+      if (!_score || !staff)
+            return notes;
+      for (PianoItem* item : pianoView->getSelectedItems())
+            notes.append(item->note());
+      return notes;
+      }
+
+//---------------------------------------------------------
+//   notesHumanized
+//---------------------------------------------------------
+
+void PianorollEditor::notesHumanized()
+      {
+      pianoView->scene()->update();
+      redraw();
+      updateSelection();
+      }
+
+//---------------------------------------------------------
 //   setOnTime
 //---------------------------------------------------------
 
@@ -1936,6 +1984,7 @@ void PianorollEditor::setStaff(Staff* st)
                              this, &PianorollEditor::redraw);
                   }
             _score = st ? st->score() : nullptr;
+            humanizerDlg->scoreChanged();
             if (_score) {
                   _score->addViewer(this);
                   setLocator(POS::CURRENT, _score->pos(POS::CURRENT).ticks());
@@ -2699,6 +2748,14 @@ void PianorollEditor::changeSelection(SelState)
       const bool followSelection =
             !pianoView->paintDragActive();
 
+      // This is called at the end of every command. When that has changed
+      // the notes, doUpdate() does all of this a moment later.
+      if (updateScheduled) {
+            if (followSelection && !_score->selection().noteList().empty())
+                  _ensureSelectionVisibleAfterUpdate = true;
+            return;
+            }
+
       if (followSelection
           && !_score->selection().noteList().empty()
           && pianoView->getSelectedItems().empty()) {
@@ -3330,6 +3387,7 @@ void PianorollEditor::removeScore()
       {
       _score = nullptr;
       setStaff(nullptr);
+      humanizerDlg->scoreChanged();
       }
 
 //---------------------------------------------------------
@@ -3394,11 +3452,27 @@ void PianorollEditor::updateNoteData()
 
 void PianorollEditor::updateAll()
       {
+      // Notes may be gone long before doUpdate() is called
+      pianoView->setNotesOutdated();
+      pianoLevels->setNotesOutdated();
+      pianoKbd->forgetNotes();
+
       if (updateScheduled)
             return;
 
       QTimer::singleShot(0, this, &PianorollEditor::doUpdate);
       updateScheduled = true;
+      }
+
+//---------------------------------------------------------
+//   finishDrag
+//    call this before undo and redo
+//---------------------------------------------------------
+
+void PianorollEditor::finishDrag()
+      {
+      pianoLevels->finishDrag();
+      pianoView->cancelDrag();
       }
 
 //---------------------------------------------------------
