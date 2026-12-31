@@ -25,6 +25,7 @@ class Vst3EditorDialog : public QWidget, public Steinberg::IPlugFrame {
       std::shared_ptr<Vst3Plugin> _plugin;
       Steinberg::IPtr<Steinberg::IPlugView> _view;
       double _scaleFactor { 1.0 };
+      bool _resizing { false };
 
       Steinberg::FIDString platformType() const;
       void sizeToPlugin();

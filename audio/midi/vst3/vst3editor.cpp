@@ -110,12 +110,16 @@ tresult PLUGIN_API Vst3EditorDialog::resizeView(IPlugView* view, ViewRect* newSi
       {
       if (!view || !newSize)
             return kInvalidArgument;
+      if (_resizing)          // some plug-ins ask again from within onSize()
+            return kResultTrue;
+      _resizing = true;
 
       view->checkSizeConstraint(newSize);
       const int width = std::max(1, static_cast<int>(newSize->getWidth() / _scaleFactor));
       const int height = std::max(1, static_cast<int>(newSize->getHeight() / _scaleFactor));
       setFixedSize(width, height);
       view->onSize(newSize);
+      _resizing = false;
       return kResultTrue;
       }
 

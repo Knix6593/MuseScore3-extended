@@ -420,8 +420,10 @@ bool Vst3Synth::prepareChannel(int channel, int bank, int program)
 
       std::shared_ptr<Vst3Plugin> current = std::atomic_load(&_instances[channel]);
       if (current && current->descriptor().path == descriptor.path
-          && current->descriptor().classId == descriptor.classId)
+          && current->descriptor().classId == descriptor.classId) {
+            setActive(true);        // reset() turns it off
             return true;
+            }
 
       const SavedInstance* saved = findSaved(channel, descriptor);
       auto plugin                = std::make_shared<Vst3Plugin>(descriptor);

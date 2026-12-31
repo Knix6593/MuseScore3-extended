@@ -37,6 +37,7 @@ class PianoKeyboard;
 class PianoLevels;
 class PianoLevelsChooser;
 class NoteTweakerDialog;
+class HumanizerDialog;
 class Note;
 class PianoRuler;
 class Seq;
@@ -109,6 +110,7 @@ class PianorollEditor : public QWidget, public MuseScoreView {
       QAction* automaticVoiceSeparator { nullptr };
       QAction* showLevelsAction { nullptr };
       QAction* regroupVoicingAction { nullptr };
+      QAction* humanizeAction { nullptr };
       QComboBox* _coloringBox { nullptr };
       QAction* useNoteColorsAction { nullptr };
       QAction* showPitchNamesAction { nullptr };
@@ -155,6 +157,7 @@ class PianorollEditor : public QWidget, public MuseScoreView {
 
       bool updateScheduled = false;
       NoteTweakerDialog* noteTweakerDlg { nullptr };
+      HumanizerDialog* humanizerDlg { nullptr };
 
       QString staffDisplayName(Staff*) const;
       void resizeKeyboardFromWheel(int delta);
@@ -204,6 +207,7 @@ class PianorollEditor : public QWidget, public MuseScoreView {
       void changeSelection(SelState);
       void handleAction(QAction*);
       void showNoteTweaker();
+      void showHumanizer();
       void setOnTime(int);
       void setTickLen(int);
       void setPianoLevelsVisible(bool visible);
@@ -218,6 +222,9 @@ class PianorollEditor : public QWidget, public MuseScoreView {
       bool eventFilter(QObject* obj, QEvent* event) override;
 
       Score* score() const { return _score; }
+
+      QList<Note*> selectedNotes() const;
+      void notesHumanized();
 
       void restoreScoreViewFocus();
 
@@ -234,6 +241,7 @@ class PianorollEditor : public QWidget, public MuseScoreView {
       virtual void dataChanged(const QRectF&) override;
       virtual void updateAll() override;
       virtual void removeScore() override;
+      void finishDrag();
       virtual void changeEditElement(Element*) override;
       virtual QCursor cursor() const override;
       virtual void setCursor(const QCursor&) override;

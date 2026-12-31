@@ -190,6 +190,7 @@ subdirs (
         libmscore/tuplet
 #        libmscore/text        work in progress...
         libmscore/utils
+        mscore/humanizer
         mscore/workspaces
         mscore/palette
         importmidi

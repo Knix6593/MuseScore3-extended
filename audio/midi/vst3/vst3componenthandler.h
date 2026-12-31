@@ -13,7 +13,7 @@
 
 namespace Ms {
 
-class Vst3AdvancedComponentHandler : public Steinberg::Vst::IComponentHandler2 {
+class Vst3AdvancedComponentHandler final : public Steinberg::Vst::IComponentHandler2 {
       DECLARE_FUNKNOWN_METHODS
 
       std::function<void()> _dirtyCallback;
@@ -27,17 +27,19 @@ class Vst3AdvancedComponentHandler : public Steinberg::Vst::IComponentHandler2 {
       Steinberg::tresult PLUGIN_API finishGroupEdit() override;
       };
 
-class Vst3ComponentHandler : public Steinberg::Vst::IComponentHandler {
+class Vst3ComponentHandler final : public Steinberg::Vst::IComponentHandler {
       DECLARE_FUNKNOWN_METHODS
 
       std::function<void(Steinberg::Vst::ParamID, Steinberg::Vst::ParamValue)> _editCallback;
       std::function<void()> _dirtyCallback;
-      Steinberg::FUnknownPtr<Vst3AdvancedComponentHandler> _advancedHandler;
+      std::function<void(Steinberg::int32)> _restartCallback;
+      Steinberg::IPtr<Vst3AdvancedComponentHandler> _advancedHandler;
 
    public:
       Vst3ComponentHandler(
          std::function<void(Steinberg::Vst::ParamID, Steinberg::Vst::ParamValue)> editCallback,
-         std::function<void()> dirtyCallback);
+         std::function<void()> dirtyCallback,
+         std::function<void(Steinberg::int32)> restartCallback);
 
       Steinberg::tresult PLUGIN_API beginEdit(Steinberg::Vst::ParamID id) override;
       Steinberg::tresult PLUGIN_API performEdit(Steinberg::Vst::ParamID id,

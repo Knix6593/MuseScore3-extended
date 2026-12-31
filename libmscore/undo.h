@@ -1251,15 +1251,15 @@ class InsertTimeUnmanagedSpanner : public UndoCommand {
 
 class ChangeNoteEvent : public UndoCommand {
       Note* note;
-      NoteEvent* oldEvent;
+      int index;              // not a pointer: the list is replaced when automatic
+                              // play events are created, for example for playback
       NoteEvent newEvent;
       PlayEventType  newPetype;
 
       void flip(EditData*) override;
 
    public:
-      ChangeNoteEvent(Note* n, NoteEvent* oe, const NoteEvent& ne)
-         : note(n), oldEvent(oe), newEvent(ne), newPetype(PlayEventType::User) {}
+      ChangeNoteEvent(Note* n, const NoteEvent* oe, const NoteEvent& ne);
       UNDO_NAME("ChangeNoteEvent")
       };
 

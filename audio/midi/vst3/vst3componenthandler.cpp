@@ -56,10 +56,12 @@ Steinberg::tresult Vst3AdvancedComponentHandler::finishGroupEdit()
 
 Vst3ComponentHandler::Vst3ComponentHandler(
    std::function<void(Steinberg::Vst::ParamID, Steinberg::Vst::ParamValue)> editCallback,
-   std::function<void()> dirtyCallback)
+   std::function<void()> dirtyCallback,
+   std::function<void(Steinberg::int32)> restartCallback)
    : _editCallback(std::move(editCallback)),
      _dirtyCallback(std::move(dirtyCallback)),
-     _advancedHandler(new Vst3AdvancedComponentHandler(_dirtyCallback))
+     _restartCallback(std::move(restartCallback)),
+     _advancedHandler(Steinberg::owned(new Vst3AdvancedComponentHandler(_dirtyCallback)))
       {
       }
 
@@ -83,10 +85,12 @@ Steinberg::tresult Vst3ComponentHandler::endEdit(Steinberg::Vst::ParamID)
       return Steinberg::kResultOk;
       }
 
-Steinberg::tresult Vst3ComponentHandler::restartComponent(Steinberg::int32)
+Steinberg::tresult Vst3ComponentHandler::restartComponent(Steinberg::int32 flags)
       {
       if (_dirtyCallback)
             _dirtyCallback();
+      if (_restartCallback)
+            _restartCallback(flags);
       return Steinberg::kResultOk;
       }
 

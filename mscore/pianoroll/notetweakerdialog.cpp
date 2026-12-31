@@ -78,6 +78,7 @@ void NoteTweakerDialog::setNoteOffTime()
       {
       if (!_staff)
             return;
+      updateNotes();
 
       QString s = ui->comboOffTimeFrac->currentText();
       QStringList parts = s.split("/");

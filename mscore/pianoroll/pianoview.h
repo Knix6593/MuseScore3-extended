@@ -246,6 +246,7 @@ private:
       bool _automaticVoiceAssignment { true };
 
       QList<PianoItem*> _noteList;
+      bool _notesOutdated { false };
       QHash<int, QVector<PianoItem*>> _noteTimeBuckets;
       quint8 _pitchHighlight[128];
 
@@ -428,6 +429,7 @@ private:
       void mouseMoveEvent(QMouseEvent* event) override;
       void leaveEvent(QEvent*) override;
       void contextMenuEvent(QContextMenuEvent *event) override;
+      bool viewportEvent(QEvent*) override;
 
    signals:
       void xZoomChanged(qreal);
@@ -441,6 +443,7 @@ private:
       void onTimeDragged(int);
       void tickLenDragged(int);
       void showNoteTweakerRequest();
+      void showHumanizerRequest();
       void noteEventsChanged();
       void editNoteLengthChanged(const Fraction& duration);
       void keyboardResizeWheel(int delta);
@@ -517,6 +520,10 @@ private:
       void positionViewportAtTick(int tick);
 
       QList<PianoItem*> getSelectedItems();
+
+      void setNotesOutdated() { _notesOutdated = true; }
+      void refreshNotes();
+      void cancelDrag();
       
       void set88KeyView(bool);
 
